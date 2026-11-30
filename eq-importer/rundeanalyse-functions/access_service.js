@@ -225,12 +225,14 @@ function accessStatusForUser(config, user, accountCreatedAtMs, nowMs) {
   const freePeriodActive = true; // Legacy clients; new clients use the explicit flag.
   const freeRemainingAnalyses = Math.max(0, config.freeAnalysisLimit - freeAnalysesUsed);
   const annualAccessUntilMs = Number.isInteger(user.annualAccessUntilMs) ? user.annualAccessUntilMs : null;
+  const plusAccessUntilMs = Number.isInteger(user.plusAccessUntilMs) ? user.plusAccessUntilMs : null;
   const bonusAnalysesRemaining = Number.isInteger(user.bonusAnalysesRemaining) ?
     Math.max(0, user.bonusAnalysesRemaining) : 0;
 
   return {
     annualAccessUntilMs,
     annualActive: annualAccessUntilMs != null && annualAccessUntilMs > nowMs,
+    plusAccessUntilMs,
     bonusAnalysesRemaining,
     freeAnalysisLimit: config.freeAnalysisLimit,
     freeAnalysesUsed,
@@ -614,11 +616,11 @@ class RundeanalyseAccessService {
           eventName: event.name,
         };
       } else if (user) {
-        const status = accessStatusForUser(config, user, nowMs, nowMs);
-        if (status.annualActive) {
+        const status = accessStatusForUser(config, userData, nowMs, nowMs);
+        if (status.annualActive || (status.plusAccessUntilMs != null && status.plusAccessUntilMs > nowMs)) {
           decision = {
             source: "annual",
-            annualAccessUntilMs: status.annualAccessUntilMs,
+            annualAccessUntilMs: status.annualActive ? status.annualAccessUntilMs : null,
           };
         } else if (status.bonusAnalysesRemaining > 0) {
           decision = {
