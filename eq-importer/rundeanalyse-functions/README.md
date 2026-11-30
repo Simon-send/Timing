@@ -48,7 +48,7 @@ Flutter must never update code balances, grants, events, or usage directly.
 
 | Callable | Request | Result |
 | --- | --- | --- |
-| `getRundeanalyseAccessStatus` | `{}` | Sign-in state, administrator flag, free/annual status, linked-code summaries and current event metadata. |
+| `getRundeanalyseAccessStatus` | `{}` | Sign-in state, administrator flag, free/annual status, linked-code summaries and current event metadata. A verified caller's `access` includes `plusAccessUntilMs` as epoch milliseconds or `null`. |
 | `consumeRundeanalyseAnalysis` | `{idempotencyKey, code?, linkedCodeId?, useFreeAllowance?, eventCandidate?}` | `{allowed, idempotencyKey?, analysisAccessId?, access?, reason?, nextStep?}`. `eventCandidate` is `{eventId, capturedAtMs, latitude, longitude}` and is checked again by the server. |
 | `linkRundeanalyseCode` | `{code}` | `{linked, alreadyLinked, code}`. |
 | `createRundeanalyseCode` | `{code?, label?, credits, expiresAtMs?, active?}` | The new plaintext `code` in the creation response, its opaque `codeId`, and code metadata. Administrator only. |
@@ -64,10 +64,12 @@ is room. If an account has usable linked codes but no code is selected,
 instead of taking an arbitrary balance. The client can explicitly pass
 `useFreeAllowance:true` when the user chooses the free allowance instead.
 
-The access priority is: matching event, annual access, explicit code, selected
-linked code, then the free allowance. An invalid explicit code never silently
-uses a free analysis. Code and idempotency writes happen in the same Firestore
-transaction, so concurrent attempts cannot spend a shared final credit twice.
+A matching event has first priority, followed by active Plus or manual annual
+access, personal bonus, explicit code, selected linked code, and the free
+allowance. Plus and manual annual access both use the `annual` usage source and
+have separate expiry fields. An invalid explicit code never silently uses a free
+analysis. Code and idempotency writes happen in the same Firestore transaction,
+so concurrent attempts cannot spend a shared final credit twice.
 
 ## Local checks
 

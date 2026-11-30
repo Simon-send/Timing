@@ -402,6 +402,87 @@ describe("RundeanalyseAccessService", () => {
     expect(db.data(codePath).remainingAnalyses).toBe(3);
   });
 
+  test("verified Plus access is reported separately and consumes no credits", async () => {
+    const code = "RA-PLUS-TEST-001";
+    const codePath = codeDocumentPath(code);
+    const userPath = "rundeanalyseUsers/athlete-1";
+    const plusAccessUntilMs = NOW_MS + 1;
+    const annualAccessUntilMs = NOW_MS - 1;
+    const {db, service} = makeService({
+      [userPath]: {plusAccessUntilMs, annualAccessUntilMs, freeAnalysesUsed: 1, bonusAnalysesRemaining: 2},
+      [codePath]: {active: true, remainingAnalyses: 3},
+    });
+
+    const status = await service.getAccessStatus(verifiedRequest());
+    expect(status.access).toMatchObject({plusAccessUntilMs, annualAccessUntilMs, annualActive: false});
+
+    const idempotencyKey = "plus-analysis-0001";
+    const result = await service.consumeAnalysis(verifiedRequest("athlete-1", {idempotencyKey, code}));
+    expect(result.allowed).toBe(true);
+    expect(result.access).toEqual({source: "annual"});
+    expect(db.data(userPath)).toMatchObject({
+      plusAccessUntilMs, annualAccessUntilMs, freeAnalysesUsed: 1, bonusAnalysesRemaining: 2,
+      totalAnalyses: 1, usageBySource: {annual: 1},
+    });
+    expect(db.data(codePath).remainingAnalyses).toBe(3);
+    expect(db.data(`rundeanalyseUsage/usage_${idempotencyKey}`)).toMatchObject({source: "annual"});
+  });
+
+  test.each([NOW_MS, NOW_MS - 1, null])("Plus expiry %s falls back to the free allowance", async (plusAccessUntilMs) => {
+    const userPath = "rundeanalyseUsers/athlete-1";
+    const {db, service} = makeService({[userPath]: {plusAccessUntilMs, freeAnalysesUsed: 1}});
+
+    const result = await service.consumeAnalysis(verifiedRequest("athlete-1", {idempotencyKey: "plus-expired-0001"}));
+
+    expect(result).toMatchObject({allowed: true, access: {source: "free"}});
+    expect(db.data(userPath)).toMatchObject({plusAccessUntilMs, freeAnalysesUsed: 2});
+  });
+
+  test("a manual annual grant remains active with expired Plus access", async () => {
+    const userPath = "rundeanalyseUsers/athlete-1";
+    const plusAccessUntilMs = NOW_MS - 1;
+    const annualAccessUntilMs = NOW_MS + DAY_MS;
+    const {db, service} = makeService({[userPath]: {plusAccessUntilMs, freeAnalysesUsed: 15}});
+    await service.grantAnnualAccess(adminRequest({uid: "athlete-1", accessUntilMs: annualAccessUntilMs, reason: "Test"}));
+
+    const result = await service.consumeAnalysis(verifiedRequest("athlete-1", {idempotencyKey: "plus-manual-annual-0001"}));
+
+    expect(result).toMatchObject({allowed: true, access: {source: "annual", annualAccessUntilMs}});
+    expect(db.data(userPath)).toMatchObject({plusAccessUntilMs, annualAccessUntilMs, freeAnalysesUsed: 15});
+  });
+
+  test("a matching event takes precedence over Plus access", async () => {
+    const userPath = "rundeanalyseUsers/athlete-1";
+    const {db, service} = makeService({
+      [userPath]: {plusAccessUntilMs: NOW_MS + DAY_MS, freeAnalysesUsed: 1},
+      "rundeanalyseEvents/race-plus": {
+        name: "Event",
+        startAtMs: NOW_MS - 1000,
+        endAtMs: NOW_MS + 1000,
+        goalLatitude: 63,
+        goalLongitude: 10,
+        radiusMeters: 50,
+        active: true,
+      },
+    });
+
+    const result = await service.consumeAnalysis(verifiedRequest("athlete-1", {
+      idempotencyKey: "plus-event-0001",
+      eventCandidate: {eventId: "race-plus", capturedAtMs: NOW_MS, latitude: 63, longitude: 10},
+    }));
+
+    expect(result).toMatchObject({allowed: true, access: {source: "event", eventId: "race-plus"}});
+    expect(db.data(userPath)).toMatchObject({freeAnalysesUsed: 1, usageBySource: {event: 1, annual: 0}});
+  });
+
+  test("an unverified caller cannot read or use Plus access", async () => {
+    const {service} = makeService({"rundeanalyseUsers/athlete-1": {plusAccessUntilMs: NOW_MS + DAY_MS}});
+    const request = verifiedRequest("athlete-1", {idempotencyKey: "plus-unverified-0001"}, {email_verified: false});
+
+    await expect(service.getAccessStatus(request)).resolves.toMatchObject({signedIn: false, access: null});
+    await expect(service.consumeAnalysis(request)).resolves.toMatchObject({allowed: false, reason: "sign-in-or-code-required"});
+  });
+
   test("an explicit code links to the account, while an unselected linked code prompts the user", async () => {
     const code = "RA-LINKED-TEST-001";
     const codePath = codeDocumentPath(code);
