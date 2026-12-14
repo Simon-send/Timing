@@ -133,7 +133,10 @@ class ResultsPage extends ConsumerWidget {
           MediaQuery.sizeOf(context).width < 600 ? 4 : 16,
         ),
         child: events.when(
-          loading: () => LoadingState(label: l10n.loadingEvents),
+          loading: () => LoadingState(
+            label: l10n.loadingEvents,
+            onRetry: () => refreshAppData(ref),
+          ),
           error: (error, _) => ErrorState(
             title: l10n.couldNotReadEvents,
             error: error,
@@ -144,7 +147,10 @@ class ResultsPage extends ConsumerWidget {
                 .where((event) => event.id == eventId)
                 .firstOrNull;
             return classes.when(
-              loading: () => LoadingState(label: l10n.loadingResults),
+              loading: () => LoadingState(
+                label: l10n.loadingResults,
+                onRetry: () => refreshAppData(ref),
+              ),
               error: (error, _) => ErrorState(
                 title: l10n.couldNotReadResults,
                 error: error,
@@ -158,7 +164,10 @@ class ResultsPage extends ConsumerWidget {
                   );
                 }
                 return stages.when(
-                  loading: () => LoadingState(label: l10n.loadingResults),
+                  loading: () => LoadingState(
+                    label: l10n.loadingResults,
+                    onRetry: () => refreshAppData(ref),
+                  ),
                   error: (error, _) => ErrorState(
                     title: l10n.couldNotReadResults,
                     error: error,
@@ -561,7 +570,10 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
         ],
         const SizedBox(height: 14),
         splitDefs.when(
-          loading: () => LoadingState(label: l10n.loadingResults),
+          loading: () => LoadingState(
+            label: l10n.loadingResults,
+            onRetry: () => refreshAppData(ref),
+          ),
           error: (error, _) => ErrorState(
             title: l10n.couldNotReadResults,
             error: error,
@@ -571,7 +583,10 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
             return results.when(
               skipLoadingOnReload: true,
               skipError: true,
-              loading: () => LoadingState(label: l10n.loadingResults),
+              loading: () => LoadingState(
+                label: l10n.loadingResults,
+                onRetry: () => refreshAppData(ref),
+              ),
               error: (error, _) => ErrorState(
                 title: l10n.couldNotReadResults,
                 error: error,
@@ -652,7 +667,10 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                           ),
                       ]);
                 if (comparisonRead.isLoading && comparisonRead.rows.isEmpty) {
-                  return LoadingState(label: l10n.loadingResults);
+                  return LoadingState(
+                    label: l10n.loadingResults,
+                    onRetry: () => refreshAppData(ref),
+                  );
                 }
                 if (comparisonRead.error != null) {
                   return ErrorState(

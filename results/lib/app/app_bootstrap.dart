@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_providers.dart';
 import 'app_theme.dart';
+import 'reload_stub.dart' if (dart.library.js_interop) 'reload_web.dart';
 import 'results_app.dart';
 import '../core/firebase/firebase_options.dart';
 
@@ -73,6 +74,13 @@ class _AppBootstrapState extends State<AppBootstrap> {
   }
 
   void _retry() {
+    // A failed module import can leave FlutterFire's JS promise pending for
+    // the lifetime of this document. A user retry needs a fresh JS context.
+    final reload = reloadPage;
+    if (_timedOut && _inFlight != null && reload != null) {
+      reload();
+      return;
+    }
     final initialization = _start();
     setState(() {
       _initialization = initialization;
@@ -149,7 +157,8 @@ Future<AppDependencies> initializeAppDependencies({
         await FirebaseAppCheck.instance.activate(
           webProvider: ReCaptchaV3Provider(appCheckSiteKey),
         );
-        final token = await FirebaseAppCheck.instance.getToken(true);
+        // Let the SDK reuse a valid token and renew it only when needed.
+        final token = await FirebaseAppCheck.instance.getToken();
         if (token == null || token.isEmpty) throw StateError('Missing token');
       } catch (error) {
         debugPrint(
@@ -176,7 +185,9 @@ Future<void> _initializeOptionalWebService(
   Future<void> Function() initialize,
 ) async {
   try {
-    await initialize();
+    // Restoring persistence is best effort, including on browsers where
+    // storage never responds. Firebase still owns the auth session.
+    await initialize().timeout(const Duration(seconds: 3));
   } catch (error, stackTrace) {
     debugPrint(
       'bootstrap/$name: ${error is FirebaseException ? error.code : 'unavailable'}',

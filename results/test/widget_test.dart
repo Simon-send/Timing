@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +29,70 @@ import 'package:results/results_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'mobile event list recovers a stalled read and builds visible cards only',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final stalled = StreamController<List<ResultEvent>>();
+      addTearDown(stalled.close);
+      var attempts = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(preferences),
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
+            settingsRepositoryProvider.overrideWithValue(
+              _FakeSettingsRepository(),
+            ),
+            eventsRepositoryProvider.overrideWithValue(
+              _EventsFromStream(() {
+                if (++attempts == 1) return stalled.stream;
+                return Stream.value(
+                  List.generate(
+                    100,
+                    (i) => ResultEvent(
+                      id: '$i',
+                      name: 'Renn $i',
+                      sportName: 'Langrenn',
+                      date: null,
+                      place: '',
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+          child: const ResultsApp(),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.pump(const Duration(seconds: 21));
+      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(stalled.hasListener, isFalse);
+      expect(find.text('Renn 0'), findsOneWidget);
+      expect(find.byType(EventCard).evaluate().length, lessThan(10));
+      final scrollable = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const Key('events-page-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('Renn 99'), findsOneWidget);
+    },
+  );
+
   testWidgets('participated events use a highlighted card background', (
     WidgetTester tester,
   ) async {
@@ -1804,6 +1870,13 @@ void main() {
     expect(find.text('Regresjon: Mellomtid mot Start–Maal'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _EventsFromStream implements EventsRepository {
+  _EventsFromStream(this.open);
+  final Stream<List<ResultEvent>> Function() open;
+  @override
+  Stream<List<ResultEvent>> watchEvents() => open();
 }
 
 class _FakeEventsRepository implements EventsRepository {
