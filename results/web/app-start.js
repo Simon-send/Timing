@@ -1,3 +1,19 @@
+// A stalled engine or main.dart.js download happens before Dart can show
+// its own retry screen. Keep a late first frame usable without a reload.
+const startup = document.getElementById('startup');
+startup?.classList.add('active');
+function showRetry() {
+  if (!startup) return;
+  startup.querySelector('span').textContent = 'Oppstarten tar lengre tid enn vanlig.';
+  startup.querySelector('button').hidden = false;
+}
+startup?.querySelector('button').addEventListener('click', () => location.reload());
+const startupTimer = setTimeout(showRetry, 25000);
+window.addEventListener('flutter-first-frame', () => {
+  clearTimeout(startupTimer);
+  startup?.remove();
+}, {once: true});
+
 // Retire only the legacy Flutter worker/caches for this application.
 let startupContinued = false;
 async function retireFlutterCache() {
@@ -32,5 +48,6 @@ Promise.race([
   const script = document.createElement('script');
   script.src = 'flutter_bootstrap.js';
   script.async = true;
+  script.onerror = showRetry;
   document.body.appendChild(script);
 });

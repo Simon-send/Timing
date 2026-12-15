@@ -42,7 +42,10 @@ class _EventsPageState extends ConsumerState<EventsPage> {
       actions: const [AccountMenu(), SettingsMenu()],
       child: ShellPanel(
         child: events.when(
-          loading: () => LoadingState(label: l10n.loadingEvents),
+          loading: () => LoadingState(
+            label: l10n.loadingEvents,
+            onRetry: () => refreshAppData(ref),
+          ),
           error: (error, _) => ErrorState(
             title: l10n.couldNotReadEvents,
             error: error,
@@ -125,12 +128,11 @@ class _EventGridState extends State<_EventGrid> {
             : constraints.maxWidth >= 700
             ? 2
             : 1;
-        return SingleChildScrollView(
+        return CustomScrollView(
           key: const Key('events-page-scroll'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              EventFilters(
+          slivers: [
+            SliverToBoxAdapter(
+              child: EventFilters(
                 controller: widget.searchController,
                 criteria: _criteria,
                 options: EventFilterOptions.fromEvents(widget.events),
@@ -142,35 +144,34 @@ class _EventGridState extends State<_EventGrid> {
                   setState(() => _criteria = const EventFilterCriteria());
                 },
               ),
-              const SizedBox(height: 14),
-              if (filtered.isEmpty)
-                const SizedBox(height: 280, child: _NoFilteredEvents())
-              else
-                GridView.builder(
-                  shrinkWrap: true,
-                  primary: false,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: filtered.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    mainAxisExtent: columns == 1 ? 210 : null,
-                    childAspectRatio: columns == 1 ? 1 : 1.7,
-                  ),
-                  itemBuilder: (context, index) {
-                    final event = filtered[index];
-                    return EventCard(
-                      event: event,
-                      participated: widget.participatedEventIds.contains(
-                        event.id,
-                      ),
-                      onTap: () => widget.onEventTap(event),
-                    );
-                  },
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+            if (filtered.isEmpty)
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 280, child: _NoFilteredEvents()),
+              )
+            else
+              SliverGrid.builder(
+                itemCount: filtered.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: columns == 1 ? 210 : null,
+                  childAspectRatio: columns == 1 ? 1 : 1.7,
                 ),
-            ],
-          ),
+                itemBuilder: (context, index) {
+                  final event = filtered[index];
+                  return EventCard(
+                    event: event,
+                    participated: widget.participatedEventIds.contains(
+                      event.id,
+                    ),
+                    onTap: () => widget.onEventTap(event),
+                  );
+                },
+              ),
+          ],
         );
       },
     );

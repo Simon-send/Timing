@@ -13,6 +13,16 @@ if (!directives.get('script-src')?.includes('https://apis.google.com') ||
     !directives.get('frame-src')?.includes('https://results.plotting.live')) {
   throw new Error('Hosting CSP blocks Firebase Google sign-in');
 }
+// FlutterFire injects different Functions loaders with and without Trusted
+// Types. Blocking either script prevents Firebase.initializeApp from finishing.
+for (const hash of [
+  'NgGZv0N7ml5Cnqo6sP6SR+wvDZmu359jxvlmnBvBdx8=',
+  'N+PgYqRncejXwDWIbtL0QBYsZKGI670Y1WRcMPfNd1A=',
+]) {
+  if (!directives.get('script-src')?.includes(`'sha256-${hash}'`)) {
+    throw new Error('Hosting CSP blocks Firebase Functions initialization');
+  }
+}
 // GIS is loaded by the web plugin during initialization, including on Safari.
 for (const [directive, source] of [
   ['script-src', 'https://accounts.google.com/gsi/client'],
