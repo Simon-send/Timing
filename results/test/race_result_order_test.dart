@@ -11,6 +11,28 @@ RaceResult result(String name, {int? rank, int? totalMs, String status = ''}) =>
     });
 
 void main() {
+  test(
+    'head-to-head results prefer finish rank and break ties symmetrically',
+    () {
+      RaceResult runner(String name, int rank, int finishRank) =>
+          RaceResult.fromMap(name, {
+            'name': name,
+            'rank': rank,
+            'finishRank': finishRank,
+            'totalMs': 1000,
+          });
+      final a = runner('Ada', 1, 2);
+      final b = runner('Bert', 1, 2);
+      final c = runner('Cora', 3, 1);
+      int compare(RaceResult x, RaceResult y) =>
+          compareRaceResults(x, y, useFinishRank: true);
+      expect(compare(a, a), 0);
+      expect(compare(a, b), lessThan(0));
+      expect(compare(b, a), greaterThan(0));
+      expect([b, a, c]..sort(compare), [c, a, b]);
+    },
+  );
+
   test('rank-only results use official finish rank before name', () {
     final first = RaceResult.fromMap('zara', {
       'name': 'Zara',

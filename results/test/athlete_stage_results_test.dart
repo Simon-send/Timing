@@ -28,6 +28,23 @@ void main() {
     profileSource: ResultProfileSource.eq,
   );
 
+  test('equal stage times are ordered by name in either input order', () {
+    final ada = _result('a', 'athlete:1', 'Ada', 61000);
+    final bob = _result('b', 'athlete:2', 'Bob', 61000);
+    for (final rows in [
+      [bob, ada],
+      [ada, bob],
+    ]) {
+      final stage = buildAthleteStageResults(
+        stages: const [prologue],
+        resultsByStageId: {'prologue': rows},
+        athleteId: 'athlete:1',
+        athleteName: 'Ada',
+      ).single;
+      expect(stage.results, [ada, bob]);
+    }
+  });
+
   test('collects the same athlete from prologue and heat', () {
     final results = buildAthleteStageResults(
       stages: const [heat, prologue],

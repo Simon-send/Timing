@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../app/app_theme.dart';
 import '../../../core/formatting/time_formatters.dart';
 import '../domain/race_result.dart';
+import '../domain/race_result_order.dart';
 import '../domain/split_def.dart';
 import 'results_table.dart';
 
@@ -626,45 +627,29 @@ _SplitGraphData? _buildSplitGraph({
   if (selectedSplitIndex < 0) selectedSplitIndex = splits.length - 1;
 
   final selectedGraphSplitId = splits[selectedSplitIndex].id;
-  final legRanks = _ranksByTime(
-    rows,
-    (row) => effectiveSplitLegMs(row.result, selectedGraphSplitId),
-  );
-  final cumulativeRanks = _ranksByTime(
-    rows,
-    (row) => row.result.splitValues[selectedGraphSplitId]?.cumMs,
-  );
-  final series = <_SplitSeries>[];
+  final legs = <ResultTableRow, int>{};
+  final cumulative = <ResultTableRow, int>{};
   for (final row in rows) {
     if (!row.result.isFinished) continue;
-    final split = row.result.splitValues[selectedGraphSplitId];
-    final legMs = effectiveSplitLegMs(row.result, selectedGraphSplitId);
-    final cumMs = split?.cumMs;
-    // Calculate ranks from the loaded rows. Stored ranks are absent on older
-    // imports and are class-local when multiple classes are compared.
-    final legRank = legRanks[row] ?? split?.legRank ?? split?.cumRank;
-    final cumRank = cumulativeRanks[row] ?? split?.cumRank;
-    if (split == null ||
-        legMs == null ||
-        legMs <= 0 ||
-        cumMs == null ||
-        cumMs <= 0 ||
-        legRank == null ||
-        legRank <= 0 ||
-        cumRank == null ||
-        cumRank <= 0) {
-      continue;
-    }
-    series.add(
-      _SplitSeries(
-        row: row,
-        focusLegRank: legRank,
-        focusCumRank: cumRank,
-        focusLegMs: legMs,
-        focusCumMs: cumMs,
-      ),
-    );
+    final leg = effectiveSplitLegMs(row.result, selectedGraphSplitId);
+    final total = row.result.splitValues[selectedGraphSplitId]?.cumMs;
+    if (leg != null && leg > 0) legs[row] = leg;
+    if (total != null && total > 0) cumulative[row] = total;
   }
+  // Stored ranks may be absent or local to one class.
+  final legRanks = ranksByTime(legs);
+  final cumulativeRanks = ranksByTime(cumulative);
+  final series = [
+    for (final entry in legs.entries)
+      if (cumulative[entry.key] case final total?)
+        _SplitSeries(
+          row: entry.key,
+          focusLegRank: legRanks[entry.key]!,
+          focusCumRank: cumulativeRanks[entry.key]!,
+          focusLegMs: entry.value,
+          focusCumMs: total,
+        ),
+  ];
 
   series.sort((a, b) {
     if (a.focusLegMs != b.focusLegMs) return a.focusLegMs - b.focusLegMs;
@@ -678,35 +663,6 @@ _SplitGraphData? _buildSplitGraph({
     selectedSplitIndex: selectedSplitIndex,
     maxRank: _maxRank(series),
   );
-}
-
-Map<ResultTableRow, int> _ranksByTime(
-  List<ResultTableRow> rows,
-  int? Function(ResultTableRow row) timeFor,
-) {
-  final timedRows = <({ResultTableRow row, int time})>[];
-  for (final row in rows) {
-    if (!row.result.isFinished) continue;
-    final time = timeFor(row);
-    if (time != null && time > 0) timedRows.add((row: row, time: time));
-  }
-  timedRows.sort((a, b) {
-    final timeCompare = a.time.compareTo(b.time);
-    if (timeCompare != 0) return timeCompare;
-    return a.row.result.name.compareTo(b.row.result.name);
-  });
-
-  final ranks = <ResultTableRow, int>{};
-  int? previousTime;
-  var previousRank = 0;
-  for (var index = 0; index < timedRows.length; index++) {
-    final entry = timedRows[index];
-    final rank = previousTime == entry.time ? previousRank : index + 1;
-    ranks[entry.row] = rank;
-    previousTime = entry.time;
-    previousRank = rank;
-  }
-  return ranks;
 }
 
 int _maxRank(List<_SplitSeries> series) {

@@ -4,6 +4,7 @@ import 'package:results/l10n/app_localizations.dart';
 import '../../../core/formatting/time_formatters.dart';
 import '../../settings/domain/user_settings.dart';
 import '../domain/race_result.dart';
+import '../domain/race_result_order.dart';
 import '../domain/result_sort_mode.dart';
 import '../domain/split_def.dart';
 
@@ -46,127 +47,263 @@ class ResultsTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final splitId = splitRange?.toSplitId ?? selectedSplitId;
+    final independent = splitRange?.isIndependent == true;
+    final mode = independent ? ResultSortMode.split : sortMode;
+    final timeFirst = MediaQuery.sizeOf(context).width < 850;
+    final time = ResultTableColumn(
+      key: ResultSortMode.cumulative.name,
+      label: l10n.time.toUpperCase(),
+      onSort: independent
+          ? null
+          : () => onSortModeChanged(ResultSortMode.cumulative),
+      text: (result) => independent
+          ? '-'
+          : splitId == null
+          ? result.totalText
+          : result.splitValues[splitId]?.cumText ?? '',
+    );
+    String shooting(RaceResult result) {
+      if (splitId == null) return result.shooting;
+      final split = result.splitValues[splitId];
+      if (split == null) return '';
+      return split.additionParts.isEmpty
+          ? split.addition
+          : split.additionParts.join('+');
+    }
+
+    final showShooting = rows.any(
+      (row) => shooting(row.result).replaceAll('-', '').trim().isNotEmpty,
+    );
+    return ResultDataTable(
+      rows: rows,
+      columns: [
+        if (timeFirst) time,
+        if (showShooting)
+          ResultTableColumn(
+            key: 'shooting',
+            label: l10n.shooting.toUpperCase(),
+            text: shooting,
+            numeric: false,
+            alignEnd: false,
+          ),
+        ResultTableColumn(
+          key: ResultSortMode.split.name,
+          label: l10n.split.toUpperCase(),
+          onSort: () => onSortModeChanged(ResultSortMode.split),
+          numeric: false,
+          text: (result) {
+            if (splitRange == null) {
+              if (splitId == null) return '-';
+              final text = result.splitValues[splitId]?.legText;
+              if (text != null && text.isNotEmpty) return text;
+            }
+            return formatDurationMs(
+              resultTimeMs(result, splitId, splitRange, ResultSortMode.split),
+            );
+          },
+        ),
+        if (!timeFirst) time,
+      ],
+      sortKey: mode.name,
+      sortValue: (result) => resultTimeMs(result, splitId, splitRange, mode),
+      showOriginalPlacement: (result) {
+        // Relay legs always keep the team's overall place in parentheses.
+        if (result.relayLegNumber != null || mode == ResultSortMode.split) {
+          return true;
+        }
+        if (splitId == null) return false;
+        final cumulative = result.splitValues[splitId]?.cumMs;
+        return cumulative == null || cumulative != result.totalMs;
+      },
+      gapLabel: l10n.gap.toUpperCase(),
+      tableDensity: tableDensity,
+      affiliationView: affiliationView,
+      onAffiliationViewToggle: onAffiliationViewToggle,
+      onAthleteTap: onAthleteTap,
+      disabledResultId: disabledResultId,
+      onLoadMore: onLoadMore,
+      isLoadingMore: isLoadingMore,
+      searchQuery: searchQuery,
+      pageScrollController: pageScrollController,
+      stickyClassHeader: stickyClassHeader,
+    );
+  }
+}
+
+/// A metric's heading and cells move together when column priorities change.
+class ResultTableColumn {
+  const ResultTableColumn({
+    required this.key,
+    required this.label,
+    required this.text,
+    this.onSort,
+    this.numeric = true,
+    this.alignEnd = true,
+  });
+
+  final String key;
+  final String label;
+  final String Function(RaceResult) text;
+  final VoidCallback? onSort;
+  final bool numeric;
+  final bool alignEnd;
+}
+
+/// The standard and biathlon lists share row order, visibility and navigation.
+class ResultDataTable extends StatelessWidget {
+  const ResultDataTable({
+    super.key,
+    required this.rows,
+    required this.columns,
+    required this.sortKey,
+    required this.sortValue,
+    required this.tableDensity,
+    required this.affiliationView,
+    required this.onAffiliationViewToggle,
+    required this.disabledResultId,
+    required this.onLoadMore,
+    required this.isLoadingMore,
+    required this.searchQuery,
+    required this.pageScrollController,
+    required this.stickyClassHeader,
+    required this.onAthleteTap,
+    this.showOriginalPlacement,
+    this.storedRank,
+    this.gapLabel,
+  });
+
+  final List<ResultTableRow> rows;
+  final List<ResultTableColumn> columns;
+  final String sortKey;
+  final int? Function(RaceResult) sortValue;
+  final bool Function(RaceResult)? showOriginalPlacement;
+  final int? Function(RaceResult)? storedRank;
+  final String? gapLabel;
+  final TableDensity tableDensity;
+  final ResultAffiliationView affiliationView;
+  final VoidCallback onAffiliationViewToggle;
+  final String? disabledResultId;
+  final VoidCallback? onLoadMore;
+  final bool isLoadingMore;
+  final String searchQuery;
+  final ScrollController? pageScrollController;
+  final Widget? stickyClassHeader;
+  final ValueChanged<ResultTableRow> onAthleteTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final width = MediaQuery.sizeOf(context).width;
-    final prioritizeCoreColumns = width < 850;
+    final narrow = width < 850;
     final ultraCompact = width < 320;
-    final compact = width < 600;
-    final showAffiliation = width >= 850;
-    final showBib = width >= 480;
-    final showGap = width >= 700;
-    final athleteColumnWidth = prioritizeCoreColumns
+    final showGap = width >= 700 && gapLabel != null;
+    final athleteColumnWidth = narrow
         ? (width - (ultraCompact ? 170 : 202)).clamp(72.0, 300.0)
         : 320.0;
-    final effectiveSortMode = splitRange?.isIndependent == true
-        ? ResultSortMode.split
-        : sortMode;
-    final sortedRows = _sortedRows(
-      rows,
-      selectedSplitId,
-      splitRange,
-      effectiveSortMode,
+    final rowHeight = tableDensity == TableDensity.compact
+        ? (narrow ? 38.0 : 42.0)
+        : (narrow ? 44.0 : 54.0);
+    final club = l10n?.club.toUpperCase() ?? 'KLUBB';
+    final sortIndex = columns.indexWhere((column) => column.key == sortKey);
+
+    // Deriving a leg from an older import may walk all its splits. Resolve it
+    // once per row before sorting, then rank the full field before search.
+    final sorted = [
+      for (final row in rows) (row: row, value: sortValue(row.result)),
+    ];
+    sorted.sort((a, b) {
+      final order = compareResultValues(
+        a.row.result,
+        b.row.result,
+        a.value,
+        b.value,
+      );
+      return order != 0 ? order : a.row.classId.compareTo(b.row.classId);
+    });
+    final ranks = ranksForSortedValues(
+      sorted
+          .where((item) => item.row.result.isFinished)
+          .map((item) => item.value)
+          .whereType<int>(),
     );
-    final visibleRows = sortedRows.indexed
-        .where((entry) => entry.$2.result.matchesSearch(searchQuery))
-        .toList();
-    final hasShootingData = sortedRows.any(
-      (row) => _shootingText(
-        row.result,
-        selectedSplitId,
-        splitRange,
-      ).replaceAll('-', '').trim().isNotEmpty,
-    );
-    final winnerMs = _winnerMs(
-      sortedRows,
-      selectedSplitId,
-      splitRange,
-      effectiveSortMode,
-    );
-    final rowHeight = prioritizeCoreColumns
-        ? tableDensity == TableDensity.compact
-              ? 38.0
-              : 44.0
-        : tableDensity == TableDensity.compact
-        ? 42.0
-        : 54.0;
-    final timeColumn = DataColumn(
-      label: splitRange?.isIndependent == true
-          ? Text(l10n.time.toUpperCase())
-          : SortableTableHeader(label: l10n.time.toUpperCase()),
-      numeric: true,
-      onSort: splitRange?.isIndependent == true
-          ? null
-          : (columnIndex, ascending) {
-              onSortModeChanged(ResultSortMode.cumulative);
-            },
-    );
-    final splitColumn = DataColumn(
-      label: SortableTableHeader(label: l10n.split.toUpperCase()),
-      onSort: (columnIndex, ascending) {
-        onSortModeChanged(ResultSortMode.split);
-      },
-    );
+    final winnerMs = ranks.keys.where((value) => value > 0).firstOrNull;
     final table = RepaintBoundary(
       child: DataTable(
         showCheckboxColumn: false,
-        sortColumnIndex: _sortColumnIndex(
-          effectiveSortMode,
-          hasShootingData: hasShootingData,
-          prioritizeCoreColumns: prioritizeCoreColumns,
-          showAffiliation: showAffiliation,
-        ),
+        sortColumnIndex: sortIndex < 0 ? null : (narrow ? 2 : 3) + sortIndex,
         sortAscending: true,
-        headingRowHeight: prioritizeCoreColumns ? 36 : 42,
+        headingRowHeight: narrow ? 36 : 42,
         dataRowMinHeight: rowHeight,
-        dataRowMaxHeight: rowHeight + (prioritizeCoreColumns ? 2 : 8),
-        horizontalMargin: prioritizeCoreColumns ? 0 : 8,
-        columnSpacing: prioritizeCoreColumns ? 4 : 26,
+        dataRowMaxHeight: rowHeight + (narrow ? 2 : 8),
+        horizontalMargin: narrow ? 0 : 8,
+        columnSpacing: narrow ? 4 : 26,
         columns: [
           DataColumn(
-            label: Text(ultraCompact ? '#' : l10n.place.toUpperCase()),
+            label: Text(
+              ultraCompact ? '#' : l10n?.place.toUpperCase() ?? 'PLASS',
+            ),
           ),
-          DataColumn(label: Text(l10n.athlete.toUpperCase())),
-          if (prioritizeCoreColumns) timeColumn,
-          if (showAffiliation)
+          DataColumn(label: Text(l10n?.athlete.toUpperCase() ?? 'UTOVER')),
+          if (!narrow)
             DataColumn(
               label: ResultAffiliationHeader(
                 view: affiliationView,
-                clubLabel: '${l10n.club.toUpperCase()}/TEAM',
-                teamLabel: 'TEAM/${l10n.club.toUpperCase()}',
+                clubLabel: '$club/TEAM',
+                teamLabel: 'TEAM/$club',
                 onToggle: onAffiliationViewToggle,
               ),
             ),
-          if (hasShootingData)
-            DataColumn(label: Text(l10n.shooting.toUpperCase())),
-          splitColumn,
-          if (!prioritizeCoreColumns) timeColumn,
-          if (showGap)
-            DataColumn(label: Text(l10n.gap.toUpperCase()), numeric: true),
+          for (final column in columns)
+            DataColumn(
+              label: column.onSort == null
+                  ? Text(column.label)
+                  : SortableTableHeader(label: column.label),
+              numeric: column.numeric,
+              onSort: column.onSort == null ? null : (_, _) => column.onSort!(),
+            ),
+          if (showGap) DataColumn(label: Text(gapLabel!), numeric: true),
         ],
         rows: [
-          for (final (index, row) in visibleRows)
-            DataRow(
-              color: _rowColor(context, row),
-              onSelectChanged: _isDisabled(row)
-                  ? null
-                  : (_) => onAthleteTap(row),
-              cells: _cellsForResult(
-                row,
-                sortedRows,
-                selectedSplitId,
-                splitRange,
-                effectiveSortMode,
-                winnerMs,
-                index,
-                affiliationView,
-                hasShootingData,
-                showAffiliation,
-                showGap,
-                compact,
-                showBib,
-                prioritizeCoreColumns,
-                athleteColumnWidth,
+          for (final (:row, :value) in sorted)
+            if (row.result.matchesSearch(searchQuery))
+              DataRow(
+                color: _rowColor(context, row),
+                onSelectChanged: _isDisabled(row)
+                    ? null
+                    : (_) => onAthleteTap(row),
+                cells: [
+                  DataCell(_MonoText(_placement(row, ranks[value]))),
+                  DataCell(
+                    _NameCell(
+                      row: row,
+                      compact: width < 600,
+                      showBib: width >= 480,
+                      width: athleteColumnWidth,
+                    ),
+                  ),
+                  if (!narrow)
+                    DataCell(
+                      Text(
+                        _orDash(row.result.affiliationName(affiliationView)),
+                      ),
+                    ),
+                  for (final column in columns)
+                    DataCell(
+                      _MonoText(
+                        _orDash(column.text(row.result)),
+                        alignEnd: column.alignEnd,
+                      ),
+                    ),
+                  if (showGap)
+                    DataCell(
+                      _MonoText(
+                        _gapText(row.result, value, winnerMs),
+                        alignEnd: true,
+                      ),
+                    ),
+                ],
               ),
-            ),
         ],
       ),
     );
@@ -179,6 +316,32 @@ class ResultsTable extends StatelessWidget {
       stickyTableHeader: table,
       child: table,
     );
+  }
+
+  static String _orDash(String text) => text.isEmpty ? '-' : text;
+
+  String _placement(ResultTableRow row, int? rank) {
+    final result = row.result;
+    if (result.isClassification) return result.placementLabel;
+    final showOriginal = showOriginalPlacement?.call(result) ?? true;
+    if (!result.isFinished) {
+      final status = result.status.trim();
+      final label = status.isEmpty ? 'DNF' : status;
+      final relay = result.relayOverallRank;
+      if (relay != null && relay > 0) return '$label($relay)';
+      return showOriginal ? '$label(DNF)' : label;
+    }
+    if (rank == null) return showOriginal ? '-' : result.placementLabel;
+    final official = storedRank?.call(result);
+    if (official != null && official > 0) rank = official;
+    final original = row.originalPlacementLabel;
+    return showOriginal && original.isNotEmpty ? '$rank($original)' : '$rank';
+  }
+
+  static String _gapText(RaceResult result, int? timeMs, int? winnerMs) {
+    if (!result.isFinished || winnerMs == null || timeMs == null) return '-';
+    final gap = timeMs - winnerMs;
+    return gap <= 0 ? '+0.0' : '+${formatDurationMs(gap)}';
   }
 
   bool _isDisabled(ResultTableRow row) {
@@ -210,352 +373,6 @@ class ResultsTable extends StatelessWidget {
       ResultRowHighlight.none => 0.0,
     };
     return WidgetStatePropertyAll(color.withValues(alpha: alpha));
-  }
-
-  List<DataCell> _cellsForResult(
-    ResultTableRow row,
-    List<ResultTableRow> sortedRows,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-    int? winnerMs,
-    int index,
-    ResultAffiliationView affiliationView,
-    bool hasShootingData,
-    bool showAffiliation,
-    bool showGap,
-    bool compact,
-    bool showBib,
-    bool prioritizeCoreColumns,
-    double athleteColumnWidth,
-  ) {
-    final result = row.result;
-    final showOriginalPlacement = !_isFinalTimeSort(
-      result,
-      selectedSplitId,
-      splitRange,
-      sortMode,
-    );
-    final placement = _placement(
-      row,
-      sortedRows,
-      index,
-      selectedSplitId: selectedSplitId,
-      splitRange: splitRange,
-      sortMode: sortMode,
-      showOriginalPlacement: showOriginalPlacement,
-    );
-    final placeCell = DataCell(_MonoText(placement));
-    final athleteCell = DataCell(
-      _NameCell(
-        row: row,
-        compact: compact,
-        showBib: showBib,
-        width: athleteColumnWidth,
-      ),
-    );
-    final splitCell = DataCell(
-      _MonoText(
-        _splitText(result, selectedSplitId, splitRange),
-        alignEnd: true,
-      ),
-    );
-    final timeCell = DataCell(
-      _MonoText(_timeText(result, selectedSplitId, splitRange), alignEnd: true),
-    );
-    final optionalCells = <DataCell>[
-      if (showAffiliation)
-        DataCell(Text(_affiliationText(result, affiliationView))),
-      if (hasShootingData)
-        DataCell(_MonoText(_shootingText(result, selectedSplitId, splitRange))),
-      splitCell,
-      if (!prioritizeCoreColumns) timeCell,
-      if (showGap)
-        DataCell(
-          _MonoText(
-            _gapText(result, selectedSplitId, splitRange, sortMode, winnerMs),
-            alignEnd: true,
-          ),
-        ),
-    ];
-    if (prioritizeCoreColumns) {
-      return [placeCell, athleteCell, timeCell, ...optionalCells];
-    }
-    return [placeCell, athleteCell, ...optionalCells];
-  }
-
-  static String _affiliationText(
-    RaceResult result,
-    ResultAffiliationView view,
-  ) {
-    final value = result.affiliationName(view);
-    return value.isEmpty ? '-' : value;
-  }
-
-  static List<ResultTableRow> _sortedRows(
-    List<ResultTableRow> rows,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-  ) {
-    final sorted = [...rows];
-    sorted.sort((a, b) {
-      final statusCompare = a.result.statusSortOrder.compareTo(
-        b.result.statusSortOrder,
-      );
-      if (statusCompare != 0) return statusCompare;
-      final aMs = _sortMs(a.result, selectedSplitId, splitRange, sortMode);
-      final bMs = _sortMs(b.result, selectedSplitId, splitRange, sortMode);
-      if (aMs != bMs) {
-        if (aMs == null) return 1;
-        if (bMs == null) return -1;
-        return aMs.compareTo(bMs);
-      }
-      final aRank = a.result.isFinished ? a.result.classificationRank : null;
-      final bRank = b.result.isFinished ? b.result.classificationRank : null;
-      if (aRank != bRank) {
-        if (aRank == null) return 1;
-        if (bRank == null) return -1;
-        return aRank.compareTo(bRank);
-      }
-      final nameCompare = a.result.name.compareTo(b.result.name);
-      if (nameCompare != 0) return nameCompare;
-      final classCompare = a.classId.compareTo(b.classId);
-      return classCompare != 0
-          ? classCompare
-          : a.result.id.compareTo(b.result.id);
-    });
-    return sorted;
-  }
-
-  static int? _winnerMs(
-    List<ResultTableRow> rows,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-  ) {
-    int? best;
-    for (final row in rows) {
-      if (!row.result.isFinished) continue;
-      final timeMs = _sortMs(row.result, selectedSplitId, splitRange, sortMode);
-      if (timeMs == null || timeMs <= 0) continue;
-      if (best == null || timeMs < best) best = timeMs;
-    }
-    return best;
-  }
-
-  static String _splitText(
-    RaceResult result,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-  ) {
-    final rangeMs = _rangeSplitMs(result, splitRange);
-    if (rangeMs != null) {
-      final text = formatDurationMs(rangeMs);
-      return text.isEmpty ? '-' : text;
-    }
-    if (selectedSplitId == null) return '-';
-    final split = result.splitValues[selectedSplitId];
-    if (split == null) return '-';
-    if (split.legText.isNotEmpty) return split.legText;
-    final derivedText = formatDurationMs(
-      effectiveSplitLegMs(result, selectedSplitId),
-    );
-    return derivedText.isEmpty ? '-' : derivedText;
-  }
-
-  static String _timeText(
-    RaceResult result,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-  ) {
-    if (splitRange?.isIndependent == true) return '-';
-    if (selectedSplitId == null) {
-      return result.totalText.isEmpty ? '-' : result.totalText;
-    }
-    final split = result.splitValues[selectedSplitId];
-    if (split == null || split.cumText.isEmpty) return '-';
-    return split.cumText;
-  }
-
-  static String _shootingText(
-    RaceResult result,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-  ) {
-    final rangeText = _rangeShootingText(result, splitRange);
-    if (rangeText != null) return rangeText;
-    if (selectedSplitId != null) {
-      final split = result.splitValues[selectedSplitId];
-      if (split != null) {
-        if (split.additionParts.isNotEmpty) {
-          return split.additionParts.join('+');
-        }
-        if (split.addition.isNotEmpty) {
-          return split.addition;
-        }
-      }
-      return '';
-    }
-    return result.shooting.isEmpty ? '-' : result.shooting;
-  }
-
-  static int? _sortMs(
-    RaceResult result,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-  ) {
-    if (sortMode == ResultSortMode.split) {
-      final rangeMs = _rangeSplitMs(result, splitRange);
-      if (rangeMs != null) return rangeMs;
-    }
-    if (selectedSplitId == null) return result.totalMs;
-    final split = result.splitValues[selectedSplitId];
-    return switch (sortMode) {
-      ResultSortMode.cumulative => split?.cumMs,
-      ResultSortMode.split => effectiveSplitLegMs(result, selectedSplitId),
-    };
-  }
-
-  static String _gapText(
-    RaceResult result,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-    int? winnerMs,
-  ) {
-    if (!result.isFinished) return '-';
-    final timeMs = _sortMs(result, selectedSplitId, splitRange, sortMode);
-    if (winnerMs == null || timeMs == null) return '-';
-    final gap = timeMs - winnerMs;
-    if (gap <= 0) return '+0.0';
-    final tenths = (gap / 100).round();
-    final totalSeconds = tenths ~/ 10;
-    final tenth = tenths % 10;
-    final minutes = totalSeconds ~/ 60;
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '+$minutes:$seconds.$tenth';
-  }
-
-  static String _placement(
-    ResultTableRow row,
-    List<ResultTableRow> sortedRows,
-    int index, {
-    required String? selectedSplitId,
-    required SplitRangeSelection? splitRange,
-    required ResultSortMode sortMode,
-    required bool showOriginalPlacement,
-  }) {
-    final result = row.result;
-    if (result.isClassification) return result.placementLabel;
-    if (result.isFinished) {
-      final currentTime = _sortMs(
-        result,
-        selectedSplitId,
-        splitRange,
-        sortMode,
-      );
-      var rank = index + 1;
-      if (currentTime != null) {
-        for (var previousIndex = 0; previousIndex < index; previousIndex++) {
-          final previousTime = _sortMs(
-            sortedRows[previousIndex].result,
-            selectedSplitId,
-            splitRange,
-            sortMode,
-          );
-          if (previousTime == currentTime) {
-            rank = previousIndex + 1;
-            break;
-          }
-        }
-      }
-      final sortedPlacement = '$rank';
-      final originalPlacement = row.originalPlacementLabel;
-      if (!showOriginalPlacement || originalPlacement.isEmpty) {
-        return sortedPlacement;
-      }
-      return '$sortedPlacement($originalPlacement)';
-    }
-    final status = result.status.trim();
-    final placement = status.isEmpty ? 'DNF' : status;
-    final relayOverallRank = result.relayOverallRank;
-    if (relayOverallRank != null && relayOverallRank > 0) {
-      return '$placement($relayOverallRank)';
-    }
-    return showOriginalPlacement ? '$placement(DNF)' : placement;
-  }
-
-  static int _sortColumnIndex(
-    ResultSortMode sortMode, {
-    required bool hasShootingData,
-    required bool prioritizeCoreColumns,
-    required bool showAffiliation,
-  }) {
-    if (prioritizeCoreColumns) {
-      return switch (sortMode) {
-        ResultSortMode.cumulative => 2,
-        ResultSortMode.split => 3 + (hasShootingData ? 1 : 0),
-      };
-    }
-    final affiliationOffset = showAffiliation ? 1 : 0;
-    final shootingOffset = hasShootingData ? 1 : 0;
-    return switch (sortMode) {
-      ResultSortMode.split => 2 + affiliationOffset + shootingOffset,
-      ResultSortMode.cumulative => 3 + affiliationOffset + shootingOffset,
-    };
-  }
-
-  static bool _isFinalTimeSort(
-    RaceResult result,
-    String? selectedSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-  ) {
-    // A relay leg always keeps the team's overall relay placement in
-    // parentheses, including when the selected split is Etappetid.
-    if (result.relayLegNumber != null) return false;
-    if (splitRange?.isIndependent == true) return false;
-    if (sortMode != ResultSortMode.cumulative) return false;
-    final effectiveSplitId = splitRange?.toSplitId ?? selectedSplitId;
-    if (effectiveSplitId == null) return true;
-    final split = result.splitValues[effectiveSplitId];
-    return split?.cumMs != null &&
-        result.totalMs != null &&
-        split!.cumMs == result.totalMs;
-  }
-
-  static int? _rangeSplitMs(
-    RaceResult result,
-    SplitRangeSelection? splitRange,
-  ) {
-    if (splitRange == null) return null;
-    if (splitRange.isIndependent) {
-      return combinedSplitLegMs(result, splitRange.includedSplitIds);
-    }
-    final toMs = result.splitValues[splitRange.toSplitId]?.cumMs;
-    if (toMs == null) return null;
-    final fromSplitId = splitRange.fromSplitId;
-    if (fromSplitId == null) return toMs;
-    final fromMs = result.splitValues[fromSplitId]?.cumMs;
-    if (fromMs == null) return null;
-    final delta = toMs - fromMs;
-    return delta >= 0 ? delta : null;
-  }
-
-  static String? _rangeShootingText(
-    RaceResult result,
-    SplitRangeSelection? splitRange,
-  ) {
-    if (splitRange == null) return null;
-    final split = result.splitValues[splitRange.toSplitId];
-    if (split == null) return '';
-    if (split.additionParts.isNotEmpty) {
-      return split.additionParts.join('+');
-    }
-    if (split.addition.isNotEmpty) return split.addition;
-    return '';
   }
 }
 
@@ -1354,6 +1171,7 @@ class ResultTableRow {
     required this.color,
     required this.originalPlacementLabel,
     this.sourceClassId,
+    this.stageId,
     this.highlight = ResultRowHighlight.none,
     this.isCurrentAthlete = false,
   });
@@ -1362,24 +1180,11 @@ class ResultTableRow {
   final String classId;
   final String className;
   final String? sourceClassId;
+  final String? stageId;
   final Color? color;
   final String originalPlacementLabel;
   final ResultRowHighlight highlight;
   final bool isCurrentAthlete;
-
-  ResultTableRow copyWith({String? originalPlacementLabel}) {
-    return ResultTableRow(
-      result: result,
-      classId: classId,
-      className: className,
-      sourceClassId: sourceClassId,
-      color: color,
-      originalPlacementLabel:
-          originalPlacementLabel ?? this.originalPlacementLabel,
-      highlight: highlight,
-      isCurrentAthlete: isCurrentAthlete,
-    );
-  }
 }
 
 enum ResultRowHighlight { none, self, affiliationMate, favorite }

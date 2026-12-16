@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:results/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/app_providers.dart';
 import '../../../app/app_theme.dart';
-import '../../../core/formatting/time_formatters.dart';
 import '../../../core/widgets/app_shell.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
@@ -17,43 +14,26 @@ import '../../auth/presentation/account_menu.dart';
 import '../../events/domain/result_event.dart';
 import '../../settings/presentation/settings_menu.dart';
 import '../domain/race_result.dart';
+import '../domain/race_result_order.dart';
 import '../domain/competition_stage.dart';
 import '../domain/result_class.dart';
 import '../domain/result_sort_mode.dart';
+import '../domain/result_split_analysis.dart';
 import '../domain/split_def.dart';
 import 'biathlon_table.dart';
 import 'import_status_label.dart';
 import 'result_distribution_button.dart';
 import 'result_locations.dart';
+import 'result_measure.dart';
 import 'relay_leg_selector.dart';
 import 'results_table.dart';
 import 'split_selector.dart';
 import 'sprint_podium_reference.dart';
 
-const _biathlonSplitId = '__biathlon_analysis__';
+export '../domain/result_split_analysis.dart' show buildResultSplitAnalysis;
 
 final _regressionSelectionProvider =
     StateProvider.autoDispose<_RegressionSelection?>((ref) => null);
-
-class _RegressionMeasure {
-  const _RegressionMeasure({
-    required this.label,
-    required this.isBiathlon,
-    required this.isTime,
-    this.splitId,
-    this.splitRange,
-    required this.sortMode,
-    required this.biathlonKey,
-  });
-
-  final String label;
-  final bool isBiathlon;
-  final bool isTime;
-  final String? splitId;
-  final SplitRangeSelection? splitRange;
-  final ResultSortMode sortMode;
-  final String biathlonKey;
-}
 
 class _RegressionSelection {
   const _RegressionSelection({
@@ -62,6 +42,8 @@ class _RegressionSelection {
     required this.classId,
     required this.sourceLocation,
     required this.subject,
+    required this.sortMode,
+    required this.biathlonKey,
     this.target,
   });
 
@@ -69,16 +51,20 @@ class _RegressionSelection {
   final String stageId;
   final String classId;
   final String sourceLocation;
-  final _RegressionMeasure subject;
-  final _RegressionMeasure? target;
+  final ResultMeasure subject;
+  final ResultSortMode sortMode;
+  final String biathlonKey;
+  final ResultMeasure? target;
 
-  _RegressionSelection withTarget(_RegressionMeasure measure) =>
+  _RegressionSelection withTarget(ResultMeasure measure) =>
       _RegressionSelection(
         eventId: eventId,
         stageId: stageId,
         classId: classId,
         sourceLocation: sourceLocation,
         subject: subject,
+        sortMode: sortMode,
+        biathlonKey: biathlonKey,
         target: measure,
       );
 }
@@ -278,20 +264,9 @@ class _ResultsContentState extends ConsumerState<_ResultsContent> {
         message: 'Klassen har ingen importerte konkurranseledd ennå.',
       );
     }
-    final splitDefs = ref.watch(
-      stageSplitDefsProvider((
-        eventId: eventId,
-        stageId: activeStage.id,
-        classId: classId,
-      )),
-    );
-    final results = ref.watch(
-      stageResultsProvider((
-        eventId: eventId,
-        stageId: activeStage.id,
-        classId: classId,
-      )),
-    );
+    final query = _ClassQuery(eventId, activeClass, activeStage);
+    final splitDefs = ref.watch(query.splits);
+    final results = ref.watch(query.results);
 
     return SingleChildScrollView(
       key: const Key('results-page-scroll'),
@@ -322,6 +297,7 @@ class _ResultsContentState extends ConsumerState<_ResultsContent> {
           final Widget? headingLeading = !showClassSidebar
               ? _MobileClassMenu(
                   eventId: eventId,
+                  activeStage: activeStage,
                   classes: classes,
                   selectedClassId: classId,
                   activeSplitDefs: splitDefs,
@@ -368,6 +344,7 @@ class _ResultsContentState extends ConsumerState<_ResultsContent> {
                   width: 280,
                   child: _ClassSidebar(
                     eventId: eventId,
+                    activeStage: activeStage,
                     classes: classes,
                     selectedClassId: classId,
                     activeSplitDefs: splitDefs,
@@ -682,13 +659,15 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                 final isLoadingMore =
                     (results.isLoading && results.hasValue) ||
                     comparisonRead.isLoading;
-                final canLoadMore = _canLoadMoreResults(
-                  ref,
-                  primaryResults: loadedResults,
-                  comparisons: activeRelayLeg == null
-                      ? comparisonRead.rows
-                      : const [],
-                );
+                final pendingPages = [
+                  ?_query(activeClass).nextPage(ref, loadedResults.length),
+                  if (activeRelayLeg == null)
+                    for (final comparison in comparisonRead.rows)
+                      ?_query(
+                        comparison.raceClass,
+                      ).nextPage(ref, comparison.results.length),
+                ];
+                final canLoadMore = pendingPages.isNotEmpty;
                 final tableRows = _buildTableRows(
                   primaryClass: primaryViewClass,
                   primaryResults: displayedPrimaryResults,
@@ -721,7 +700,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                           .where(
                             (split) =>
                                 split.id == relayLegFinishSplitId ||
-                                split.id == _biathlonSplitId,
+                                split.id == biathlonSplitId,
                           )
                           .toList()
                     : allSplitOptions;
@@ -729,9 +708,9 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                   selectedSplitId,
                   splitOptions,
                 );
-                final isBiathlonSplit = activeSplitId == _biathlonSplitId;
+                final isBiathlonSplit = activeSplitId == biathlonSplitId;
                 final rangeSplitOptions = splitOptions
-                    .where((split) => split.id != _biathlonSplitId)
+                    .where((split) => split.id != biathlonSplitId)
                     .toList();
                 final activeSplitRange = isBiathlonSplit
                     ? null
@@ -746,17 +725,11 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                     activeSplitRange?.isIndependent == true
                     ? ResultSortMode.split
                     : sortMode;
-                final currentMeasure = _regressionMeasure(
-                  tableRows: tableRows,
-                  splitOptions: splitOptions,
-                  isBiathlonSplit: isBiathlonSplit,
-                  splitId: selectedResultSplitId,
-                  splitRange: activeSplitRange,
-                  sortMode: effectiveSortMode,
-                  biathlonSortKey: biathlonSortKey,
-                );
                 final comparisonTarget = activeRegressionSelection?.target;
-                final distributionData = _distributionData(
+                final (
+                  subject: currentMeasure,
+                  data: distributionData,
+                ) = buildResultDistribution(
                   tableRows: tableRows,
                   analysisClassId: primaryViewClass.id,
                   visibleSplits: rangeSplitOptions,
@@ -767,6 +740,9 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                   biathlonSortKey: biathlonSortKey,
                   comparisonTarget: comparisonTarget,
                 );
+                final effectiveBiathlonKey = isBiathlonSplit
+                    ? currentMeasure.key
+                    : biathlonSortKey;
                 Future<ResultDistributionData?> loadFullDistributionData() {
                   return _loadFullDistributionData(
                     ref: ref,
@@ -779,7 +755,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                     activeSplitId: selectedResultSplitId,
                     splitRange: activeSplitRange,
                     sortMode: effectiveSortMode,
-                    biathlonSortKey: biathlonSortKey,
+                    biathlonSortKey: effectiveBiathlonKey,
                     comparisonTarget: comparisonTarget,
                     linkedAthleteId: linkedAthleteId,
                     linkedClubName: linkedAffiliations?.clubName,
@@ -788,13 +764,27 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                   );
                 }
 
+                void chooseFromResults() {
+                  ref
+                      .read(_regressionSelectionProvider.notifier)
+                      .state = _RegressionSelection(
+                    eventId: eventId,
+                    stageId: activeStage.id,
+                    classId: classId,
+                    sourceLocation: GoRouterState.of(context).uri.toString(),
+                    subject: currentMeasure,
+                    sortMode: effectiveSortMode,
+                    biathlonKey: effectiveBiathlonKey,
+                  );
+                }
+
                 void restoreSubject() {
                   final selection = activeRegressionSelection;
                   if (selection == null) return;
                   ref.read(resultSortModeProvider(eventId).notifier).state =
-                      selection.subject.sortMode;
+                      selection.sortMode;
                   ref.read(biathlonSortKeyProvider.notifier).state =
-                      selection.subject.biathlonKey;
+                      selection.biathlonKey;
                   context.go(selection.sourceLocation);
                 }
 
@@ -825,31 +815,15 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                       errorTitle: l10n.couldNotReadResults,
                       openRegression: true,
                       initialRegressionTargetKey: 'selected',
-                      onChooseFromResultsList: () {
-                        ref
-                            .read(_regressionSelectionProvider.notifier)
-                            .state = _RegressionSelection(
-                          eventId: eventId,
-                          stageId: activeStage.id,
-                          classId: classId,
-                          sourceLocation: GoRouterState.of(
-                            context,
-                          ).uri.toString(),
-                          subject: currentMeasure,
-                        );
-                      },
+                      onChooseFromResultsList: chooseFromResults,
                     );
                   });
                 }
 
                 void loadMoreResults() {
-                  _loadMoreResults(
-                    ref,
-                    primaryResults: loadedResults,
-                    comparisons: activeRelayLeg == null
-                        ? comparisonRead.rows
-                        : const [],
-                  );
+                  for (final loadPage in pendingPages) {
+                    loadPage();
+                  }
                 }
 
                 final stickyClassHeader = _StickyResultClassHeader(
@@ -985,19 +959,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                       splitRange: activeSplitRange,
                       distributionData: distributionData,
                       loadFullDistributionData: loadFullDistributionData,
-                      onChooseFromResultsList: () {
-                        ref
-                            .read(_regressionSelectionProvider.notifier)
-                            .state = _RegressionSelection(
-                          eventId: eventId,
-                          stageId: activeStage.id,
-                          classId: classId,
-                          sourceLocation: GoRouterState.of(
-                            context,
-                          ).uri.toString(),
-                          subject: currentMeasure,
-                        );
-                      },
+                      onChooseFromResultsList: chooseFromResults,
                       searchField: _ResultSearchField(
                         key: ValueKey(
                           '${searchArgs.eventId}/${searchArgs.classId}',
@@ -1187,7 +1149,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
                         ? BiathlonTable(
                             rows: tableRows,
                             searchQuery: searchQuery,
-                            sortKey: biathlonSortKey,
+                            sortKey: effectiveBiathlonKey,
                             onSortKeyChanged: (value) {
                               ref.read(biathlonSortKeyProvider.notifier).state =
                                   value;
@@ -1294,7 +1256,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
           eventId: eventId,
           classId: row.sourceClassId ?? row.classId,
           resultId: row.result.detailResultId,
-          stageId: activeStage.id,
+          stageId: row.stageId,
           relayLegNumber: row.result.relayLegNumber,
           splitId: splitId,
           splitRange: splitRange,
@@ -1327,7 +1289,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
     return [
       ...options,
       const SplitOption(
-        id: _biathlonSplitId,
+        id: biathlonSplitId,
         label: 'Skiskytinganalyse',
         sort: 1000000,
         kind: 'analysis',
@@ -1344,7 +1306,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
       if (split.kind.toLowerCase() == 'finish') return split.id;
     }
     for (final split in options.reversed) {
-      if (split.id != _biathlonSplitId) return split.id;
+      if (split.id != biathlonSplitId) return split.id;
     }
     return options.last.id;
   }
@@ -1423,730 +1385,22 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
     );
   }
 
-  ResultDistributionData? _distributionData({
-    required List<ResultTableRow> tableRows,
-    required String analysisClassId,
-    required List<SplitOption> visibleSplits,
-    required bool isBiathlonSplit,
-    required String? activeSplitId,
-    required SplitRangeSelection? splitRange,
-    required ResultSortMode sortMode,
-    required String biathlonSortKey,
-    _RegressionMeasure? comparisonTarget,
-  }) {
-    final subject = _regressionMeasure(
-      tableRows: tableRows,
-      splitOptions: visibleSplits,
-      isBiathlonSplit: isBiathlonSplit,
-      splitId: activeSplitId,
-      splitRange: splitRange,
-      sortMode: sortMode,
-      biathlonSortKey: biathlonSortKey,
-    );
-    final selectedRegression = comparisonTarget == null
-        ? null
-        : _selectionRegressionData(tableRows, subject, comparisonTarget);
-    if (isBiathlonSplit) {
-      return _biathlonDistributionData(
-        tableRows,
-        biathlonSortKey,
-        analysisClassId: analysisClassId,
-        visibleSplits: visibleSplits,
-        comparisonTarget: comparisonTarget,
-        selectedRegression: selectedRegression,
-      );
-    }
-
-    final valueLabel = _resultValueLabel(
-      activeSplitId: activeSplitId,
-      splitRange: splitRange,
-      sortMode: sortMode,
-    );
-    final values = tableRows
-        .where((row) => row.result.isFinished)
-        .map((row) {
-          return _resultSortValue(
-            row.result,
-            activeSplitId,
-            splitRange,
-            sortMode,
-          );
-        })
-        .whereType<int>()
-        .where((value) => value > 0)
-        .toList();
-    final currentAthleteValue = tableRows
-        .where((row) => row.result.isFinished && row.isCurrentAthlete)
-        .map((row) {
-          return _resultSortValue(
-            row.result,
-            activeSplitId,
-            splitRange,
-            sortMode,
-          );
-        })
-        .whereType<int>()
-        .where((value) => value > 0)
-        .firstOrNull;
-    return ResultDistributionData(
-      title: 'Fordeling: $valueLabel',
-      values: values,
-      formatValue: formatDurationMs,
-      currentAthleteValue: currentAthleteValue,
-      regression:
-          selectedRegression ??
-          _resultRegressionData(
-            tableRows: tableRows,
-            activeSplitId: activeSplitId,
-            splitRange: splitRange,
-            sortMode: sortMode,
-            valueLabel: valueLabel,
-          ),
-      regressionTargets: [
-        ..._resultRegressionTargets(
-          tableRows: tableRows,
-          activeSplitId: activeSplitId,
-          splitRange: splitRange,
-          sortMode: sortMode,
-          valueLabel: valueLabel,
-        ),
-        if (selectedRegression != null)
-          ResultRegressionTarget(
-            key: 'selected',
-            label: comparisonTarget!.label,
-            regression: selectedRegression,
-          ),
-      ],
-      splitAnalysis: _splitAnalysisData(
-        tableRows,
-        analysisClassId,
-        visibleSplits,
-      ),
-    );
-  }
-
-  ResultDistributionData _biathlonDistributionData(
-    List<ResultTableRow> tableRows,
-    String preferredSortKey, {
-    required String analysisClassId,
-    required List<SplitOption> visibleSplits,
-    _RegressionMeasure? comparisonTarget,
-    ResultRegressionData? selectedRegression,
-  }) {
-    final metrics = _biathlonMetrics(tableRows);
-    final selected = metrics.firstWhere(
-      (metric) => metric.key == preferredSortKey,
-      orElse: () => metrics.first,
-    );
-    return ResultDistributionData(
-      title: 'Fordeling: ${selected.label}',
-      values: selected.values,
-      formatValue: selected.isTime ? formatDurationMs : (value) => '$value',
-      currentAthleteLabel: selected.isTime ? 'Din tid' : 'Din verdi',
-      currentAthleteValue: tableRows
-          .where((row) => row.result.isFinished && row.isCurrentAthlete)
-          .map((row) => _biathlonMetricValue(row.result.biathlon, selected.key))
-          .whereType<int>()
-          .where((value) => selected.isTime ? value > 0 : value >= 0)
-          .firstOrNull,
-      regression:
-          selectedRegression ?? _biathlonRegressionData(tableRows, selected),
-      regressionTargets: [
-        ..._biathlonRegressionTargets(tableRows, selected),
-        if (selectedRegression != null)
-          ResultRegressionTarget(
-            key: 'selected',
-            label: comparisonTarget!.label,
-            regression: selectedRegression,
-          ),
-      ],
-      splitAnalysis: _splitAnalysisData(
-        tableRows,
-        analysisClassId,
-        visibleSplits,
-      ),
-    );
-  }
-
-  ResultSplitAnalysisData? _splitAnalysisData(
-    List<ResultTableRow> tableRows,
-    String analysisClassId,
-    List<SplitOption> visibleSplits,
-  ) {
-    return buildResultSplitAnalysis(
-      tableRows
-          .where((row) => row.classId == analysisClassId)
-          .map((row) => row.result),
-      visibleSplits: visibleSplits,
-    );
-  }
-
-  ResultRegressionData? _biathlonRegressionData(
-    List<ResultTableRow> tableRows,
-    _DistributionMetric metric, {
-    _DistributionMetric? target,
-  }) {
-    final points = <ResultRegressionPoint>[];
-    for (final row in tableRows) {
-      final totalMs = row.result.totalMs;
-      if (!row.result.isFinished || totalMs == null || totalMs <= 0) {
-        continue;
-      }
-      final value = _biathlonMetricValue(row.result.biathlon, metric.key);
-      if (value == null || value < 0 || (metric.isTime && value <= 0)) {
-        continue;
-      }
-      final targetValue = target == null
-          ? totalMs
-          : _biathlonMetricValue(row.result.biathlon, target.key);
-      if (targetValue == null ||
-          targetValue < 0 ||
-          (target?.isTime == true && targetValue <= 0)) {
-        continue;
-      }
-      points.add(
-        ResultRegressionPoint(
-          x: targetValue,
-          y: value,
-          label: row.result.name,
-          color: row.color,
-          isCurrentAthlete: row.isCurrentAthlete,
-        ),
-      );
-    }
-
-    if (points.length < 2) return null;
-    return ResultRegressionData(
-      title: 'Regresjon: ${metric.label} mot ${target?.label ?? 'sluttid'}',
-      subjectLabel: metric.label,
-      xLabel: target?.label ?? 'Sluttid',
-      yLabel: metric.label,
-      points: points,
-      formatX: target == null || target.isTime
-          ? formatDurationMs
-          : (value) => '$value',
-      formatY: metric.isTime ? formatDurationMs : (value) => '$value',
-    );
-  }
-
-  List<ResultRegressionTarget> _biathlonRegressionTargets(
-    List<ResultTableRow> tableRows,
-    _DistributionMetric subject,
-  ) {
-    final baseline = _biathlonRegressionData(tableRows, subject);
-    if (baseline == null) return const [];
-    return [
-      ResultRegressionTarget(
-        key: 'finish',
-        label: 'Sluttid',
-        regression: baseline,
-      ),
-      for (final metric in _biathlonMetrics(tableRows))
-        if (metric.key != subject.key)
-          if (_biathlonRegressionData(tableRows, subject, target: metric)
-              case final regression?)
-            ResultRegressionTarget(
-              key: metric.key,
-              label: metric.label,
-              regression: regression,
-            ),
-    ];
-  }
-
-  List<_DistributionMetric> _biathlonMetrics(List<ResultTableRow> tableRows) {
-    final metrics = <_DistributionMetric>[];
-
-    void addMetric({
-      required String key,
-      required String label,
-      required bool isTime,
-      required int? Function(BiathlonAnalysis analysis) read,
-    }) {
-      final values = tableRows
-          .where((row) => row.result.isFinished)
-          .map((row) => row.result.biathlon)
-          .whereType<BiathlonAnalysis>()
-          .map(read)
-          .whereType<int>()
-          .where((value) => isTime ? value > 0 : value >= 0)
-          .toList();
-      if (values.isEmpty) return;
-      metrics.add(
-        _DistributionMetric(
-          key: key,
-          label: label,
-          values: values,
-          isTime: isTime,
-        ),
-      );
-    }
-
-    addMetric(
-      key: 'ski',
-      label: 'Skitid',
-      isTime: true,
-      read: (analysis) => analysis.skiTimeMs,
-    );
-    addMetric(
-      key: 'shooting',
-      label: 'Skytetid',
-      isTime: true,
-      read: (analysis) => analysis.shootingTimeMs,
-    );
-    addMetric(
-      key: 'penalty',
-      label: 'Straff',
-      isTime: true,
-      read: (analysis) => analysis.penaltyTimeMs,
-    );
-    addMetric(
-      key: 'misses',
-      label: 'Bom',
-      isTime: false,
-      read: (analysis) => analysis.missesTotal,
-    );
-
-    final rangeIndexes = <int>{};
-    for (final row in tableRows) {
-      rangeIndexes.addAll(
-        (row.result.biathlon?.passes ?? const <ShootingPass>[])
-            .where((pass) => pass.rangeMs != null)
-            .map((pass) => pass.index),
-      );
-    }
-    final sortedRangeIndexes = rangeIndexes.toList()..sort();
-    for (final index in sortedRangeIndexes) {
-      addMetric(
-        key: 'range:$index',
-        label: 'S$index',
-        isTime: true,
-        read: (analysis) => analysis.passAt(index)?.rangeMs,
-      );
-    }
-
-    return metrics.isEmpty
-        ? [
-            const _DistributionMetric(
-              key: 'empty',
-              label: 'Skiskytinganalyse',
-              values: [],
-              isTime: true,
-            ),
-          ]
-        : metrics;
-  }
-
-  int? _biathlonMetricValue(BiathlonAnalysis? analysis, String key) {
-    if (analysis == null) return null;
-    if (key == 'ski') return analysis.skiTimeMs;
-    if (key == 'shooting') return analysis.shootingTimeMs;
-    if (key == 'penalty') return analysis.penaltyTimeMs;
-    if (key == 'misses') return analysis.missesTotal;
-    if (key.startsWith('range:')) {
-      final index = int.tryParse(key.substring('range:'.length));
-      if (index == null) return null;
-      return analysis.passAt(index)?.rangeMs;
-    }
-    return analysis.skiTimeMs;
-  }
-
-  _RegressionMeasure _regressionMeasure({
-    required List<ResultTableRow> tableRows,
-    required List<SplitOption> splitOptions,
-    required bool isBiathlonSplit,
-    required String? splitId,
-    required SplitRangeSelection? splitRange,
-    required ResultSortMode sortMode,
-    required String biathlonSortKey,
-  }) {
-    if (isBiathlonSplit) {
-      final metrics = _biathlonMetrics(tableRows);
-      final metric = metrics.firstWhere(
-        (metric) => metric.key == biathlonSortKey,
-        orElse: () => metrics.first,
-      );
-      return _RegressionMeasure(
-        label: metric.label,
-        isBiathlon: true,
-        isTime: metric.isTime,
-        sortMode: sortMode,
-        biathlonKey: metric.key,
-      );
-    }
-    final selected = splitOptions
-        .where((option) => option.id == splitId)
-        .firstOrNull;
-    final label = switch (splitRange) {
-      null =>
-        selected?.kind.toLowerCase() == 'finish' &&
-                sortMode == ResultSortMode.cumulative
-            ? 'Sluttid'
-            : '${selected?.label ?? _resultValueLabel(activeSplitId: splitId, splitRange: null, sortMode: sortMode)}${sortMode == ResultSortMode.split ? ' (splittid)' : ''}',
-      final range when range.isIndependent => 'Valgte splittider',
-      final range =>
-        '${splitOptions.where((option) => option.id == range.fromSplitId).firstOrNull?.label ?? 'Start'}–${selected?.label ?? range.toSplitId}',
-    };
-    return _RegressionMeasure(
-      label: label,
-      isBiathlon: false,
-      isTime: true,
-      splitId: splitId,
-      splitRange: splitRange,
-      sortMode: sortMode,
-      biathlonKey: biathlonSortKey,
-    );
-  }
-
-  int? _regressionMeasureValue(RaceResult result, _RegressionMeasure measure) {
-    final value = measure.isBiathlon
-        ? _biathlonMetricValue(result.biathlon, measure.biathlonKey)
-        : _resultSortValue(
-            result,
-            measure.splitId,
-            measure.splitRange,
-            measure.sortMode,
-          );
-    if (value == null || value < 0 || (measure.isTime && value == 0)) {
-      return null;
-    }
-    return value;
-  }
-
-  ResultRegressionData? _selectionRegressionData(
-    List<ResultTableRow> rows,
-    _RegressionMeasure subject,
-    _RegressionMeasure target,
-  ) {
-    final points = <ResultRegressionPoint>[];
-    for (final row in rows) {
-      if (!row.result.isFinished) continue;
-      final subjectValue = _regressionMeasureValue(row.result, subject);
-      final targetValue = _regressionMeasureValue(row.result, target);
-      if (subjectValue == null || targetValue == null) continue;
-      points.add(
-        ResultRegressionPoint(
-          x: targetValue,
-          y: subjectValue,
-          label: row.result.name,
-          color: row.color,
-          isCurrentAthlete: row.isCurrentAthlete,
-        ),
-      );
-    }
-    if (points.length < 2) return null;
-    return ResultRegressionData(
-      title: 'Regresjon: ${subject.label} mot ${target.label}',
-      subjectLabel: subject.label,
-      xLabel: target.label,
-      yLabel: subject.label,
-      points: points,
-      formatX: target.isTime ? formatDurationMs : (value) => '$value',
-      formatY: subject.isTime ? formatDurationMs : (value) => '$value',
-    );
-  }
-
-  String _resultValueLabel({
-    required String? activeSplitId,
-    required SplitRangeSelection? splitRange,
-    required ResultSortMode sortMode,
-  }) {
-    if (sortMode == ResultSortMode.split) {
-      if (splitRange?.isIndependent == true) return 'Valgte splittider';
-      return splitRange == null ? 'Splittid' : 'Intervalltid';
-    }
-    return activeSplitId == null ? 'Sluttid' : 'Rangert tid';
-  }
-
-  ResultRegressionData? _resultRegressionData({
-    required List<ResultTableRow> tableRows,
-    required String? activeSplitId,
-    required SplitRangeSelection? splitRange,
-    required ResultSortMode sortMode,
-    required String valueLabel,
-    _DistributionMetric? target,
-  }) {
-    final rankedTimeOnYAxis = sortMode == ResultSortMode.split;
-    final points = <ResultRegressionPoint>[];
-
-    for (final row in tableRows) {
-      final totalMs = row.result.totalMs;
-      if (!row.result.isFinished || totalMs == null || totalMs <= 0) {
-        continue;
-      }
-      final rankedMs = _resultSortValue(
-        row.result,
-        activeSplitId,
-        splitRange,
-        sortMode,
-      );
-      if (rankedMs == null || rankedMs <= 0) continue;
-      final targetValue = target == null
-          ? totalMs
-          : _biathlonMetricValue(row.result.biathlon, target.key);
-      if (targetValue == null ||
-          targetValue < 0 ||
-          (target?.isTime == true && targetValue <= 0)) {
-        continue;
-      }
-
-      points.add(
-        ResultRegressionPoint(
-          x: target == null && !rankedTimeOnYAxis ? rankedMs : targetValue,
-          y: target == null && !rankedTimeOnYAxis ? totalMs : rankedMs,
-          label: row.result.name,
-          color: row.color,
-          isCurrentAthlete: row.isCurrentAthlete,
-        ),
-      );
-    }
-
-    if (points.length < 2) return null;
-    return ResultRegressionData(
-      title: 'Regresjon: $valueLabel mot ${target?.label ?? 'sluttid'}',
-      subjectLabel: valueLabel,
-      xLabel: target != null
-          ? target.label
-          : rankedTimeOnYAxis
-          ? 'Sluttid'
-          : valueLabel,
-      yLabel: target != null
-          ? valueLabel
-          : rankedTimeOnYAxis
-          ? valueLabel
-          : 'Sluttid',
-      points: points,
-      formatX: target?.isTime == false ? (value) => '$value' : formatDurationMs,
-      formatY: formatDurationMs,
-    );
-  }
-
-  List<ResultRegressionTarget> _resultRegressionTargets({
-    required List<ResultTableRow> tableRows,
-    required String? activeSplitId,
-    required SplitRangeSelection? splitRange,
-    required ResultSortMode sortMode,
-    required String valueLabel,
-  }) {
-    final baseline = _resultRegressionData(
-      tableRows: tableRows,
-      activeSplitId: activeSplitId,
-      splitRange: splitRange,
-      sortMode: sortMode,
-      valueLabel: valueLabel,
-    );
-    if (baseline == null) return const [];
-    return [
-      ResultRegressionTarget(
-        key: 'finish',
-        label: 'Sluttid',
-        regression: baseline,
-      ),
-      for (final metric in _biathlonMetrics(tableRows))
-        if (_resultRegressionData(
-              tableRows: tableRows,
-              activeSplitId: activeSplitId,
-              splitRange: splitRange,
-              sortMode: sortMode,
-              valueLabel: valueLabel,
-              target: metric,
-            )
-            case final regression?)
-          ResultRegressionTarget(
-            key: metric.key,
-            label: metric.label,
-            regression: regression,
-          ),
-    ];
-  }
-
-  int? _resultSortValue(
-    RaceResult result,
-    String? activeSplitId,
-    SplitRangeSelection? splitRange,
-    ResultSortMode sortMode,
-  ) {
-    if (sortMode == ResultSortMode.split && splitRange != null) {
-      if (splitRange.isIndependent) {
-        return combinedSplitLegMs(result, splitRange.includedSplitIds);
-      }
-      final toMs = result.splitValues[splitRange.toSplitId]?.cumMs;
-      if (toMs == null) return null;
-      final fromSplitId = splitRange.fromSplitId;
-      if (fromSplitId == null) return toMs;
-      final fromMs = result.splitValues[fromSplitId]?.cumMs;
-      if (fromMs == null) return null;
-      final delta = toMs - fromMs;
-      return delta >= 0 ? delta : null;
-    }
-    if (activeSplitId == null) return result.totalMs;
-    final split = result.splitValues[activeSplitId];
-    return switch (sortMode) {
-      ResultSortMode.cumulative => split?.cumMs,
-      ResultSortMode.split => split?.legMs,
-    };
-  }
-
-  void _loadMoreResults(
-    WidgetRef ref, {
-    required List<RaceResult> primaryResults,
-    required List<_ComparisonRows> comparisons,
-  }) {
-    _loadMoreClassResults(
-      ref,
-      activeClass,
-      primaryResults.length,
-      stageId: activeStage.id,
-    );
-    for (final comparison in comparisons) {
-      _loadMoreClassResults(
-        ref,
-        comparison.raceClass,
-        comparison.results.length,
-        stageId: activeStage.supportsClass(comparison.raceClass.id)
-            ? activeStage.id
-            : null,
-      );
-    }
-  }
-
-  bool _canLoadMoreResults(
-    WidgetRef ref, {
-    required List<RaceResult> primaryResults,
-    required List<_ComparisonRows> comparisons,
-  }) {
-    if (_canLoadMoreClassResults(
-      ref,
-      activeClass,
-      primaryResults.length,
-      stageId: activeStage.id,
-    )) {
-      return true;
-    }
-    return comparisons.any(
-      (comparison) => _canLoadMoreClassResults(
-        ref,
-        comparison.raceClass,
-        comparison.results.length,
-        stageId: activeStage.supportsClass(comparison.raceClass.id)
-            ? activeStage.id
-            : null,
-      ),
-    );
-  }
-
-  bool _canLoadMoreClassResults(
-    WidgetRef ref,
-    ResultClass raceClass,
-    int loadedCount, {
-    String? stageId,
-  }) {
-    final currentLimit = stageId == null
-        ? ref.read(
-            raceResultsLimitProvider((eventId: eventId, classId: raceClass.id)),
-          )
-        : ref.read(
-            stageResultsLimitProvider((
-              eventId: eventId,
-              stageId: stageId,
-              classId: raceClass.id,
-            )),
-          );
-    if (loadedCount < currentLimit) return false;
-    return raceClass.resultCount <= 0 || loadedCount < raceClass.resultCount;
-  }
+  _ClassQuery _query(ResultClass raceClass) =>
+      _ClassQuery(eventId, raceClass, activeStage);
 
   void _loadAllResultsForSearch(
     WidgetRef ref,
     List<String> comparisonClassIds,
   ) {
     final classIds = {activeClass.id, ...comparisonClassIds};
-    for (final raceClass in classes.where(
-      (raceClass) => classIds.contains(raceClass.id),
-    )) {
-      if (raceClass.resultCount <= 0) continue;
-      final useActiveStage = activeStage.supportsClass(raceClass.id);
-      final currentLimit = useActiveStage
-          ? ref.read(
-              stageResultsLimitProvider((
-                eventId: eventId,
-                stageId: activeStage.id,
-                classId: raceClass.id,
-              )),
-            )
-          : ref.read(
-              raceResultsLimitProvider((
-                eventId: eventId,
-                classId: raceClass.id,
-              )),
-            );
-      if (currentLimit >= raceClass.resultCount) continue;
-      if (useActiveStage) {
-        ref
-                .read(
-                  stageResultsLimitProvider((
-                    eventId: eventId,
-                    stageId: activeStage.id,
-                    classId: raceClass.id,
-                  )).notifier,
-                )
-                .state =
-            raceClass.resultCount;
-      } else {
-        ref
-                .read(
-                  raceResultsLimitProvider((
-                    eventId: eventId,
-                    classId: raceClass.id,
-                  )).notifier,
-                )
-                .state =
-            raceClass.resultCount;
+    for (final raceClass in classes) {
+      if (!classIds.contains(raceClass.id) || raceClass.resultCount <= 0) {
+        continue;
       }
-    }
-  }
-
-  void _loadMoreClassResults(
-    WidgetRef ref,
-    ResultClass raceClass,
-    int loadedCount, {
-    String? stageId,
-  }) {
-    final currentLimit = stageId == null
-        ? ref.read(
-            raceResultsLimitProvider((eventId: eventId, classId: raceClass.id)),
-          )
-        : ref.read(
-            stageResultsLimitProvider((
-              eventId: eventId,
-              stageId: stageId,
-              classId: raceClass.id,
-            )),
-          );
-    if (loadedCount < currentLimit) return;
-    if (raceClass.resultCount > 0 && loadedCount >= raceClass.resultCount) {
-      return;
-    }
-    if (stageId == null) {
-      ref
-              .read(
-                raceResultsLimitProvider((
-                  eventId: eventId,
-                  classId: raceClass.id,
-                )).notifier,
-              )
-              .state =
-          currentLimit + raceResultsPageSize;
-    } else {
-      ref
-              .read(
-                stageResultsLimitProvider((
-                  eventId: eventId,
-                  stageId: stageId,
-                  classId: raceClass.id,
-                )).notifier,
-              )
-              .state =
-          currentLimit + raceResultsPageSize;
+      final limit = _query(raceClass).limit;
+      if (ref.read(limit) < raceClass.resultCount) {
+        ref.read(limit.notifier).state = raceClass.resultCount;
+      }
     }
   }
 
@@ -2162,7 +1416,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
     required SplitRangeSelection? splitRange,
     required ResultSortMode sortMode,
     required String biathlonSortKey,
-    _RegressionMeasure? comparisonTarget,
+    ResultMeasure? comparisonTarget,
     required String? linkedAthleteId,
     required String? linkedClubName,
     required String? linkedTeamName,
@@ -2211,7 +1465,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
     if (isBiathlonSplit && !BiathlonTable.hasBiathlonData(tableRows)) {
       return null;
     }
-    return _distributionData(
+    return buildResultDistribution(
       tableRows: tableRows,
       analysisClassId: primaryClass.id,
       visibleSplits: visibleSplits,
@@ -2221,7 +1475,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
       sortMode: sortMode,
       biathlonSortKey: biathlonSortKey,
       comparisonTarget: comparisonTarget,
-    );
+    ).data;
   }
 
   Future<List<_ComparisonRows>> _fetchFullComparisonData(
@@ -2239,29 +1493,17 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
         if (classesById[classId] != null && classId != activeClass.id)
           () async {
             final raceClass = classesById[classId]!;
-            final useActiveStage = activeStage.supportsClass(raceClass.id);
-            final splitDefs = useActiveStage
-                ? await ref.read(
-                    stageSplitDefsProvider((
-                      eventId: eventId,
-                      stageId: activeStage.id,
-                      classId: raceClass.id,
-                    )).future,
-                  )
-                : await ref.read(
-                    splitDefsProvider((
-                      eventId: eventId,
-                      classId: raceClass.id,
-                    )).future,
-                  );
+            final query = _query(raceClass);
+            final splitDefs = await ref.read(query.splits.future);
             if (_splitSignature(splitDefs) != primarySignature) return null;
-            final results = useActiveStage
-                ? await repository.fetchStageResults(
+            final stageId = query.stageId;
+            final results = stageId == null
+                ? await repository.fetchResults(eventId, raceClass.id)
+                : await repository.fetchStageResults(
                     eventId,
-                    activeStage.id,
+                    stageId,
                     raceClass.id,
-                  )
-                : await repository.fetchResults(eventId, raceClass.id);
+                  );
             return _ComparisonRows(raceClass: raceClass, results: results);
           }(),
     ];
@@ -2285,18 +1527,8 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
       if (raceClass == null) continue;
       if (raceClass.id == activeClass.id) continue;
 
-      final useActiveStage = activeStage.supportsClass(raceClass.id);
-      final splitDefs = useActiveStage
-          ? ref.watch(
-              stageSplitDefsProvider((
-                eventId: eventId,
-                stageId: activeStage.id,
-                classId: raceClass.id,
-              )),
-            )
-          : ref.watch(
-              splitDefsProvider((eventId: eventId, classId: raceClass.id)),
-            );
+      final query = _query(raceClass);
+      final splitDefs = ref.watch(query.splits);
       final splitDefData = splitDefs.value;
       if (splitDefs.isLoading && splitDefData == null) {
         return const _ComparisonRead.loading();
@@ -2310,17 +1542,7 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
         continue;
       }
 
-      final results = useActiveStage
-          ? ref.watch(
-              stageResultsProvider((
-                eventId: eventId,
-                stageId: activeStage.id,
-                classId: raceClass.id,
-              )),
-            )
-          : ref.watch(
-              raceResultsProvider((eventId: eventId, classId: raceClass.id)),
-            );
+      final results = ref.watch(query.results);
       final resultData = results.value;
       if (results.isLoading && resultData == null) {
         return const _ComparisonRead.loading();
@@ -2346,38 +1568,39 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
     String? linkedTeamName,
     Set<String> favoriteAthleteIds = const <String>{},
   }) {
-    final hasComparison = comparisons.isNotEmpty;
-    final rows = [
-      for (final result in primaryResults)
-        ResultTableRow(
-          result: result,
-          classId: primaryClass.id,
-          sourceClassId: activeClass.id,
-          className: primaryClass.name,
-          color: hasComparison ? _classColor(0) : null,
-          originalPlacementLabel: '',
-          highlight: resultHighlightFor(
-            result,
-            linkedAthleteId: linkedAthleteId,
-            linkedClubName: linkedClubName,
-            linkedTeamName: linkedTeamName,
-            favoriteAthleteIds: favoriteAthleteIds,
-          ),
-          isCurrentAthlete: _isCurrentAthlete(result, linkedAthleteId),
-        ),
+    final groups = [
+      _ComparisonRows(
+        raceClass: primaryClass,
+        sourceClassId: activeClass.id,
+        results: primaryResults,
+      ),
+      ...comparisons,
     ];
-
-    for (var i = 0; i < comparisons.length; i++) {
-      final comparison = comparisons[i];
-      for (final result in comparison.results) {
+    final rows = <ResultTableRow>[];
+    for (final (index, group) in groups.indexed) {
+      final stageId = group.sourceClassId == null
+          ? _query(group.raceClass).stageId
+          : activeStage.id;
+      final ranks = ranksByTime({
+        for (final result in group.results)
+          if (result.isFinished && result.totalMs != null)
+            result: result.totalMs!,
+      });
+      for (final result in group.results) {
+        final stored = result.relayOverallRank ?? result.finishRank;
+        final rank = ranks[result];
+        final original = rank == null
+            ? result.placementLabel
+            : (stored != null && stored > 0 ? stored : rank).toString();
         rows.add(
           ResultTableRow(
             result: result,
-            classId: comparison.raceClass.id,
-            sourceClassId: comparison.sourceClassId,
-            className: comparison.raceClass.name,
-            color: _classColor(i + 1),
-            originalPlacementLabel: '',
+            classId: group.raceClass.id,
+            sourceClassId: group.sourceClassId,
+            stageId: stageId,
+            className: group.raceClass.name,
+            color: comparisons.isEmpty ? null : _classColor(index),
+            originalPlacementLabel: original,
             highlight: resultHighlightFor(
               result,
               linkedAthleteId: linkedAthleteId,
@@ -2390,68 +1613,9 @@ class _ResultsAreaState extends ConsumerState<_ResultsArea> {
         );
       }
     }
-
-    return _withOriginalPlacements(rows);
-  }
-
-  List<ResultTableRow> _withOriginalPlacements(List<ResultTableRow> rows) {
-    final rowsByClass = <String, List<ResultTableRow>>{};
-    for (final row in rows) {
-      rowsByClass.putIfAbsent(row.classId, () => []).add(row);
-    }
-
-    final labels = <String, String>{};
-    for (final classRows in rowsByClass.values) {
-      final finished =
-          classRows
-              .where(
-                (row) => row.result.isFinished && row.result.totalMs != null,
-              )
-              .toList()
-            ..sort((a, b) {
-              final timeCompare = a.result.totalMs!.compareTo(
-                b.result.totalMs!,
-              );
-              if (timeCompare != 0) return timeCompare;
-              final nameCompare = a.result.name.compareTo(b.result.name);
-              if (nameCompare != 0) return nameCompare;
-              return a.result.id.compareTo(b.result.id);
-            });
-
-      int? previousTime;
-      int? previousRank;
-      for (var i = 0; i < finished.length; i++) {
-        final row = finished[i];
-        final time = row.result.totalMs!;
-        final calculatedRank = previousTime != null && time == previousTime
-            ? previousRank!
-            : i + 1;
-        final storedRank = row.result.relayOverallRank ?? row.result.finishRank;
-        labels[_rowKey(row)] = storedRank != null && storedRank > 0
-            ? '$storedRank'
-            : '$calculatedRank';
-        previousTime = time;
-        previousRank = calculatedRank;
-      }
-
-      for (final row in classRows) {
-        labels.putIfAbsent(_rowKey(row), () {
-          return row.result.placementLabel;
-        });
-      }
-    }
-
-    return [
-      for (final row in rows)
-        row.copyWith(
-          originalPlacementLabel:
-              labels[_rowKey(row)] ?? (row.result.placementLabel),
-        ),
-    ];
+    return rows;
   }
 }
-
-String _rowKey(ResultTableRow row) => '${row.classId}/${row.result.id}';
 
 bool _isCurrentAthlete(RaceResult result, String? linkedAthleteId) {
   final athleteId = result.athleteId?.trim();
@@ -2460,184 +1624,6 @@ bool _isCurrentAthlete(RaceResult result, String? linkedAthleteId) {
       athleteId.isNotEmpty &&
       currentAthleteId != null &&
       athleteId == currentAthleteId;
-}
-
-/// Builds the split analysis for one result group. Each split uses its own leg
-/// time, while the final rank is calculated from the group's finish times.
-ResultSplitAnalysisData? buildResultSplitAnalysis(
-  Iterable<RaceResult> results, {
-  Iterable<SplitOption>? visibleSplits,
-}) {
-  final finished = results.where((result) {
-    final totalMs = result.totalMs;
-    return result.isFinished && totalMs != null && totalMs > 0;
-  }).toList();
-  if (finished.length < 2) return null;
-
-  final finishTimes = {
-    for (final result in finished) result.id: result.totalMs!,
-  };
-  final finishRanks = _ranksByTime(finishTimes);
-  final splitDefinitions = <String, SplitValue>{};
-  final visibleById = visibleSplits == null
-      ? null
-      : {for (final split in visibleSplits) split.id: split};
-
-  for (final result in finished) {
-    for (final split in result.splitValues.values) {
-      if (visibleById != null && !visibleById.containsKey(split.id)) continue;
-      if (_isExcludedFromSplitAnalysis(split, visibleById?[split.id])) continue;
-      final legMs = effectiveSplitLegMs(result, split.id);
-      if (legMs == null || legMs <= 0) continue;
-      splitDefinitions.putIfAbsent(split.id, () => split);
-    }
-  }
-
-  final points = <ResultSplitAnalysisPoint>[];
-  for (final split in splitDefinitions.values) {
-    final splitTimes = <String, int>{
-      for (final result in finished)
-        if (effectiveSplitLegMs(result, split.id) case final legMs?
-            when legMs > 0)
-          result.id: legMs,
-    };
-    if (splitTimes.length < 2) continue;
-
-    final splitRanks = _ranksByTime(splitTimes);
-    final timeSamples = <(int, int)>[];
-    final rankSamples = <(int, int)>[];
-    for (final entry in splitTimes.entries) {
-      final finishTime = finishTimes[entry.key];
-      final finishRank = finishRanks[entry.key];
-      final splitRank = splitRanks[entry.key];
-      if (finishTime == null || finishRank == null || splitRank == null) {
-        continue;
-      }
-      timeSamples.add((entry.value, finishTime));
-      rankSamples.add((splitRank, finishRank));
-    }
-
-    final timeCorrelation = _pearsonCorrelation(timeSamples);
-    final rankCorrelation = _pearsonCorrelation(rankSamples);
-    if (timeCorrelation == null || rankCorrelation == null) continue;
-    points.add(
-      ResultSplitAnalysisPoint(
-        splitId: split.id,
-        label: visibleById?[split.id]?.label ?? split.label,
-        sort: visibleById?[split.id]?.sort ?? split.sort,
-        timeCorrelation: timeCorrelation.abs(),
-        rankCorrelation: rankCorrelation.abs(),
-        sampleSize: timeSamples.length,
-      ),
-    );
-  }
-
-  points.sort((left, right) {
-    final bySort = left.sort.compareTo(right.sort);
-    return bySort != 0 ? bySort : left.label.compareTo(right.label);
-  });
-  final preferredExitRounds = <int>{};
-  for (final point in points) {
-    final round =
-        _shootingExitRound(point.label) ??
-        _shootingExitRound(splitDefinitions[point.splitId]?.label ?? '');
-    if (round != null) preferredExitRounds.add(round);
-  }
-  final visiblePoints = points.where((point) {
-    final round =
-        _shootingOutRound(point.label) ??
-        _shootingOutRound(splitDefinitions[point.splitId]?.label ?? '');
-    return round == null || !preferredExitRounds.contains(round);
-  }).toList();
-  return visiblePoints.length < 2
-      ? null
-      : ResultSplitAnalysisData(points: visiblePoints);
-}
-
-int? _shootingExitRound(String label) {
-  final match = RegExp(
-    r'^US0*(\d+)$',
-    caseSensitive: false,
-  ).firstMatch(label.trim());
-  return match == null ? null : int.tryParse(match.group(1)!);
-}
-
-int? _shootingOutRound(String label) {
-  final match = RegExp(
-    r'^UTS0*(\d+)$',
-    caseSensitive: false,
-  ).firstMatch(label.trim());
-  return match == null ? null : int.tryParse(match.group(1)!);
-}
-
-bool _isExcludedFromSplitAnalysis(SplitValue split, SplitOption? visible) {
-  final kind = split.kind.trim().toLowerCase();
-  final visibleKind = visible?.kind.trim().toLowerCase();
-  return split.id == _biathlonSplitId ||
-      split.id == relayLegFinishSplitId ||
-      kind == 'analysis' ||
-      kind == 'finish' ||
-      visibleKind == 'analysis' ||
-      visibleKind == 'finish';
-}
-
-Map<String, int> _ranksByTime(Map<String, int> times) {
-  final entries = times.entries.toList()
-    ..sort((left, right) {
-      final byTime = left.value.compareTo(right.value);
-      return byTime != 0 ? byTime : left.key.compareTo(right.key);
-    });
-  final ranks = <String, int>{};
-  int? previousTime;
-  var previousRank = 0;
-  for (var index = 0; index < entries.length; index++) {
-    final entry = entries[index];
-    final rank = previousTime == entry.value ? previousRank : index + 1;
-    ranks[entry.key] = rank;
-    previousTime = entry.value;
-    previousRank = rank;
-  }
-  return ranks;
-}
-
-double? _pearsonCorrelation(List<(int, int)> samples) {
-  if (samples.length < 2) return null;
-  var sumX = 0.0;
-  var sumY = 0.0;
-  var sumXX = 0.0;
-  var sumYY = 0.0;
-  var sumXY = 0.0;
-  for (final sample in samples) {
-    final x = sample.$1.toDouble();
-    final y = sample.$2.toDouble();
-    sumX += x;
-    sumY += y;
-    sumXX += x * x;
-    sumYY += y * y;
-    sumXY += x * y;
-  }
-  final count = samples.length.toDouble();
-  final xVariance = count * sumXX - sumX * sumX;
-  final yVariance = count * sumYY - sumY * sumY;
-  if (xVariance <= 0 || yVariance <= 0) return null;
-  final correlation =
-      (count * sumXY - sumX * sumY) / math.sqrt(xVariance * yVariance);
-  if (!correlation.isFinite) return null;
-  return correlation.clamp(-1.0, 1.0).toDouble();
-}
-
-class _DistributionMetric {
-  const _DistributionMetric({
-    required this.key,
-    required this.label,
-    required this.values,
-    required this.isTime,
-  });
-
-  final String key;
-  final String label;
-  final List<int> values;
-  final bool isTime;
 }
 
 class _CompareSelection {
@@ -2713,6 +1699,47 @@ class _CompareSelectionBanner extends StatelessWidget {
   }
 }
 
+/// All reads, pagination and detail links for a comparison must address
+/// the same stage. Legacy classes may have no explicit primary stage.
+class _ClassQuery {
+  _ClassQuery(this.eventId, this.raceClass, CompetitionStage activeStage)
+    : stageId = activeStage.supportsClass(raceClass.id)
+          ? activeStage.id
+          : raceClass.primaryStageId;
+
+  final String eventId;
+  final ResultClass raceClass;
+  final String? stageId;
+
+  ({String eventId, String classId}) get _classArgs =>
+      (eventId: eventId, classId: raceClass.id);
+  ({String eventId, String stageId, String classId}) get _stageArgs =>
+      (eventId: eventId, stageId: stageId!, classId: raceClass.id);
+
+  StreamProvider<List<SplitDef>> get splits => stageId == null
+      ? splitDefsProvider(_classArgs)
+      : stageSplitDefsProvider(_stageArgs);
+  StreamProvider<List<RaceResult>> get results => stageId == null
+      ? raceResultsProvider(_classArgs)
+      : stageResultsProvider(_stageArgs);
+  StateProvider<int> get limit => stageId == null
+      ? raceResultsLimitProvider(_classArgs)
+      : stageResultsLimitProvider(_stageArgs);
+
+  VoidCallback? nextPage(WidgetRef ref, int loadedCount) {
+    final count = raceClass.resultCount;
+    if (count > 0 && loadedCount >= count) return null;
+    final provider = limit;
+    final current = ref.read(provider);
+    if (loadedCount < current) return null;
+    return () {
+      if (ref.read(provider) == current) {
+        ref.read(provider.notifier).state = current + raceResultsPageSize;
+      }
+    };
+  }
+}
+
 class _ComparisonRows {
   const _ComparisonRows({
     required this.raceClass,
@@ -2780,6 +1807,7 @@ ResultClass _relayLegClass(ResultClass source, int legNumber, int resultCount) {
 class _MobileClassMenu extends StatelessWidget {
   const _MobileClassMenu({
     required this.eventId,
+    required this.activeStage,
     required this.classes,
     required this.selectedClassId,
     required this.activeSplitDefs,
@@ -2787,6 +1815,7 @@ class _MobileClassMenu extends StatelessWidget {
   });
 
   final String eventId;
+  final CompetitionStage activeStage;
   final List<ResultClass> classes;
   final String selectedClassId;
   final AsyncValue<List<SplitDef>> activeSplitDefs;
@@ -2825,6 +1854,7 @@ class _MobileClassMenu extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: _ClassSidebar(
                   eventId: eventId,
+                  activeStage: activeStage,
                   classes: classes,
                   selectedClassId: selectedClassId,
                   activeSplitDefs: activeSplitDefs,
@@ -2857,6 +1887,7 @@ class _MobileClassMenu extends StatelessWidget {
 class _ClassSidebar extends ConsumerWidget {
   const _ClassSidebar({
     required this.eventId,
+    required this.activeStage,
     required this.classes,
     required this.selectedClassId,
     required this.activeSplitDefs,
@@ -2868,6 +1899,7 @@ class _ClassSidebar extends ConsumerWidget {
   });
 
   final String eventId;
+  final CompetitionStage activeStage;
   final List<ResultClass> classes;
   final String selectedClassId;
   final AsyncValue<List<SplitDef>> activeSplitDefs;
@@ -2901,6 +1933,7 @@ class _ClassSidebar extends ConsumerWidget {
         final selected = raceClass.id == selectedClassId;
         return _ClassTile(
           eventId: eventId,
+          activeStage: activeStage,
           raceClass: raceClass,
           selected: selected,
           activeSignature: activeSignature,
@@ -2975,6 +2008,7 @@ class _ClassSidebar extends ConsumerWidget {
 class _ClassTile extends ConsumerWidget {
   const _ClassTile({
     required this.eventId,
+    required this.activeStage,
     required this.raceClass,
     required this.selected,
     required this.activeSignature,
@@ -2983,6 +2017,7 @@ class _ClassTile extends ConsumerWidget {
   });
 
   final String eventId;
+  final CompetitionStage activeStage;
   final ResultClass raceClass;
   final bool selected;
   final String? activeSignature;
@@ -2993,7 +2028,7 @@ class _ClassTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final splitDefs = ref.watch(
-      splitDefsProvider((eventId: eventId, classId: raceClass.id)),
+      _ClassQuery(eventId, raceClass, activeStage).splits,
     );
     final splitDefData = splitDefs.asData?.value;
     final classSignature = splitDefData == null

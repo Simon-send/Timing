@@ -1,9 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:results/features/results/domain/linear_regression.dart';
 import 'package:results/features/results/domain/race_result.dart';
 import 'package:results/features/results/domain/split_def.dart';
 import 'package:results/features/results/presentation/results_page.dart';
 
 void main() {
+  test('regression resolves millisecond differences on long race times', () {
+    final fit = linearRegression([
+      (86400000, 1000),
+      (86400001, 1002),
+      (86400002, 1004),
+    ]);
+    expect(fit!.slope, closeTo(2, 1e-9));
+    expect(fit.correlation, closeTo(1, 1e-9));
+    expect(fit.predict(86400001), closeTo(1002, 1e-9));
+    expect(linearRegression([(1, 2), (1, 3)]), isNull);
+    expect(linearRegression([(1, 3), (2, 3)]), isNull);
+  });
+
   test('uses leg times and excludes the finish marker from split analysis', () {
     final data = buildResultSplitAnalysis([
       _result('a', totalMs: 1000, legMs: 100),

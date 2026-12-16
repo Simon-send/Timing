@@ -6,109 +6,10 @@ import 'package:results/l10n/app_localizations.dart';
 import '../../../app/app_theme.dart';
 import '../../../core/widgets/histogram_chart.dart';
 
-class ResultDistributionData {
-  const ResultDistributionData({
-    required this.title,
-    required this.values,
-    required this.formatValue,
-    this.regression,
-    this.regressionTargets = const [],
-    this.splitAnalysis,
-    this.currentAthleteValue,
-    this.currentAthleteLabel = 'Din tid',
-  });
+import '../domain/linear_regression.dart';
+import 'result_distribution.dart';
 
-  final String title;
-  final List<int> values;
-  final String Function(int value) formatValue;
-  final ResultRegressionData? regression;
-  final List<ResultRegressionTarget> regressionTargets;
-  final ResultSplitAnalysisData? splitAnalysis;
-  final int? currentAthleteValue;
-  final String currentAthleteLabel;
-
-  bool get hasDistribution => values.length >= 2;
-  bool get hasRegression => regression?.hasEnoughData ?? false;
-  bool get hasSplitAnalysis => splitAnalysis?.hasEnoughData ?? false;
-  bool get hasEnoughData =>
-      hasDistribution || hasRegression || hasSplitAnalysis;
-}
-
-class ResultSplitAnalysisData {
-  const ResultSplitAnalysisData({required this.points});
-
-  final List<ResultSplitAnalysisPoint> points;
-
-  bool get hasEnoughData => points.length >= 2;
-}
-
-class ResultSplitAnalysisPoint {
-  const ResultSplitAnalysisPoint({
-    required this.splitId,
-    required this.label,
-    required this.sort,
-    required this.timeCorrelation,
-    required this.rankCorrelation,
-    required this.sampleSize,
-  });
-
-  final String splitId;
-  final String label;
-  final int sort;
-  final double timeCorrelation;
-  final double rankCorrelation;
-  final int sampleSize;
-}
-
-class ResultRegressionData {
-  const ResultRegressionData({
-    required this.title,
-    required this.subjectLabel,
-    required this.xLabel,
-    required this.yLabel,
-    required this.points,
-    required this.formatX,
-    required this.formatY,
-  });
-
-  final String title;
-  final String subjectLabel;
-  final String xLabel;
-  final String yLabel;
-  final List<ResultRegressionPoint> points;
-  final String Function(int value) formatX;
-  final String Function(int value) formatY;
-
-  bool get hasEnoughData => points.length >= 2;
-}
-
-class ResultRegressionTarget {
-  const ResultRegressionTarget({
-    required this.key,
-    required this.label,
-    required this.regression,
-  });
-
-  final String key;
-  final String label;
-  final ResultRegressionData regression;
-}
-
-class ResultRegressionPoint {
-  const ResultRegressionPoint({
-    required this.x,
-    required this.y,
-    required this.label,
-    this.color,
-    this.isCurrentAthlete = false,
-  });
-
-  final int x;
-  final int y;
-  final String label;
-  final Color? color;
-  final bool isCurrentAthlete;
-}
+export 'result_distribution.dart';
 
 class ResultDistributionButton extends StatelessWidget {
   const ResultDistributionButton({
@@ -1025,7 +926,9 @@ class _RegressionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final analysis = _linearRegression(data.points);
+    final analysis = linearRegression(
+      data.points.map((point) => (point.x, point.y)),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1062,7 +965,7 @@ class _RegressionSummary extends StatelessWidget {
   const _RegressionSummary({required this.data, required this.analysis});
 
   final ResultRegressionData data;
-  final _RegressionAnalysis? analysis;
+  final LinearRegression? analysis;
 
   @override
   Widget build(BuildContext context) {
@@ -1210,7 +1113,7 @@ class _RegressionPainter extends CustomPainter {
   });
 
   final ResultRegressionData data;
-  final _RegressionAnalysis? analysis;
+  final LinearRegression? analysis;
   final AppPalette palette;
 
   @override
@@ -1444,57 +1347,6 @@ class _AxisRange {
   double get span => math.max(1, max - min);
 
   double valueAt(double ratio) => min + span * ratio;
-}
-
-class _RegressionAnalysis {
-  const _RegressionAnalysis({
-    required this.slope,
-    required this.intercept,
-    required this.correlation,
-  });
-
-  final double slope;
-  final double intercept;
-  final double correlation;
-
-  double get rSquared => correlation * correlation;
-
-  double predict(double x) => slope * x + intercept;
-}
-
-_RegressionAnalysis? _linearRegression(List<ResultRegressionPoint> points) {
-  if (points.length < 2) return null;
-  var sumX = 0.0;
-  var sumY = 0.0;
-  var sumXX = 0.0;
-  var sumYY = 0.0;
-  var sumXY = 0.0;
-
-  for (final point in points) {
-    final x = point.x.toDouble();
-    final y = point.y.toDouble();
-    sumX += x;
-    sumY += y;
-    sumXX += x * x;
-    sumYY += y * y;
-    sumXY += x * y;
-  }
-
-  final n = points.length.toDouble();
-  final xVariance = n * sumXX - sumX * sumX;
-  final yVariance = n * sumYY - sumY * sumY;
-  if (xVariance <= 0 || yVariance <= 0) return null;
-
-  final covariance = n * sumXY - sumX * sumY;
-  final slope = covariance / xVariance;
-  final intercept = (sumY - slope * sumX) / n;
-  final correlation = covariance / math.sqrt(xVariance * yVariance);
-  if (correlation.isNaN || correlation.isInfinite) return null;
-  return _RegressionAnalysis(
-    slope: slope,
-    intercept: intercept,
-    correlation: correlation.clamp(-1.0, 1.0).toDouble(),
-  );
 }
 
 _AxisRange _axisRange(Iterable<int> values) {
