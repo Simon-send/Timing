@@ -7,6 +7,7 @@ import '../../../core/formatting/time_formatters.dart';
 import '../../../core/widgets/app_shell.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../results/domain/race_result.dart';
+import '../../results/domain/race_result_order.dart';
 
 enum HeadToHeadDisplayMode { time, percent }
 
@@ -45,7 +46,7 @@ class AthleteHeadToHeadPanel extends StatelessWidget {
     final palette = context.palette;
     final opponents =
         results.where((result) => result.id != baseResult.id).toList()
-          ..sort(_compareResults);
+          ..sort((a, b) => compareRaceResults(a, b, useFinishRank: true));
     final selected = _selectedOpponent(opponents);
 
     return ShellPanel(
@@ -1036,20 +1037,4 @@ String _comparisonDiffText(
       ? '-'
       : '+';
   return '$sign${formatDurationMs(diffMs.abs())}';
-}
-
-int _compareResults(RaceResult a, RaceResult b) {
-  final aRank = a.finishRank ?? a.rank;
-  final bRank = b.finishRank ?? b.rank;
-  if (aRank != null && bRank != null && aRank != bRank) {
-    return aRank - bRank;
-  }
-  if (a.totalMs != null && b.totalMs != null && a.totalMs != b.totalMs) {
-    return a.totalMs! - b.totalMs!;
-  }
-  if (aRank != null) return -1;
-  if (bRank != null) return 1;
-  if (a.totalMs != null) return -1;
-  if (b.totalMs != null) return 1;
-  return a.name.compareTo(b.name);
 }

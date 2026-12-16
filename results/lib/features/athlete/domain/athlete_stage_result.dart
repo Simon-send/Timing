@@ -126,14 +126,5 @@ String _normalizeName(String value) {
 
 int _compareResults(RaceResult a, RaceResult b) {
   if (a.isClassification || b.isClassification) return compareRaceResults(a, b);
-  final statusCompare = a.statusSortOrder.compareTo(b.statusSortOrder);
-  if (statusCompare != 0) return statusCompare;
-  final aTime = a.totalMs;
-  final bTime = b.totalMs;
-  if (aTime != null && bTime != null && aTime != bTime) {
-    return aTime.compareTo(bTime);
-  }
-  if (aTime != null) return -1;
-  if (bTime != null) return 1;
-  return a.name.compareTo(b.name);
+  return compareResultValues(a, b, a.totalMs, b.totalMs);
 }

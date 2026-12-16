@@ -701,6 +701,20 @@ void main() {
         color: null,
         originalPlacementLabel: '2',
       ),
+      ResultTableRow(
+        result: RaceResult.fromMap('3', {
+          'name': 'Incomplete',
+          'bib': '3',
+          'totalMs': 5500,
+          'splitValues': {
+            'last': {'cumMs': 5500, 'legMs': 900, 'addition': '0'},
+          },
+        }),
+        classId: 'class-1',
+        className: 'Testklasse',
+        color: null,
+        originalPlacementLabel: '3',
+      ),
     ];
 
     await tester.pumpWidget(
@@ -734,7 +748,13 @@ void main() {
     expect(table.columns[5].onSort, isNull);
     expect(find.text('0:03.0'), findsOneWidget);
     expect(find.text('0:05.0'), findsOneWidget);
-    expect(find.text('-'), findsNWidgets(2));
+    expect(find.text('0:00.9'), findsNothing);
+    expect(find.text('3(3)'), findsNothing);
+    expect(find.text('-'), findsNWidgets(6));
+    expect(
+      tester.getTopLeft(find.text('Incomplete')).dy,
+      greaterThan(tester.getTopLeft(find.text('Alfa')).dy),
+    );
     expect(
       tester.getTopLeft(find.text('Beta')).dy,
       lessThan(tester.getTopLeft(find.text('Alfa')).dy),
@@ -1115,14 +1135,14 @@ void main() {
     },
   );
 
-  testWidgets('class clicks open each class primary stage and show its count', (
-    tester,
+  Future<void> openClassA(
+    WidgetTester tester,
+    _PerClassStageRepository repository,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1400, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
-    final repository = _PerClassStageRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -1142,6 +1162,43 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Klasse A'));
     await tester.pumpAndSettle();
+  }
+
+  for (final separate in [true, false]) {
+    final expectedStage = separate ? 'stage-b' : 'stage-a';
+    testWidgets(
+      'class picker, table and athlete use $expectedStage for comparison',
+      (tester) async {
+        final repository = _PerClassStageRepository(separateStages: separate);
+        await openClassA(tester, repository);
+        final classB = find
+            .ancestor(of: find.text('Klasse B'), matching: find.byType(Row))
+            .first;
+        await tester.tap(
+          find.descendant(of: classB, matching: find.byType(Checkbox)),
+        );
+        await tester.pumpAndSettle();
+        final expected = (classId: '1292218', stageId: expectedStage);
+        expect(repository.splitRequests, contains(expected));
+        expect(repository.stageRequests, contains(expected));
+        final table = find.byType(ResultsTable).first;
+        final router = GoRouter.of(tester.element(table));
+        final widget = tester.widget<ResultsTable>(table);
+        final row = widget.rows.singleWhere((row) => row.classId == '1292218');
+        widget.onAthleteTap(row);
+        await tester.pumpAndSettle();
+        final url = router.routeInformationProvider.value.uri;
+        expect(url.queryParameters['stageId'], expectedStage);
+        expect(url.path, contains('/1292218/athletes/'));
+      },
+    );
+  }
+
+  testWidgets('class clicks open each class primary stage and show its count', (
+    tester,
+  ) async {
+    final repository = _PerClassStageRepository();
+    await openClassA(tester, repository);
     expect(repository.stageRequests.last, (
       classId: 'other-class',
       stageId: 'stage-a',
@@ -2024,16 +2081,18 @@ class _NsfSprintResultsRepository extends _FakeResultsRepository {
 }
 
 class _PerClassStageRepository extends _FakeResultsRepository {
-  _PerClassStageRepository()
+  _PerClassStageRepository({bool separateStages = false})
     : super(
-        stages: const [
+        stages: [
           CompetitionStage(
             id: 'stage-a',
             name: 'Ledd A',
             type: 'interval',
             level: 1,
             order: 0,
-            classIds: ['other-class', '1292218'],
+            classIds: separateStages
+                ? ['other-class']
+                : ['other-class', '1292218'],
             profile: ResultProfile.standard,
             profileSource: ResultProfileSource.eq,
           ),
@@ -2043,7 +2102,7 @@ class _PerClassStageRepository extends _FakeResultsRepository {
             type: 'interval',
             level: 2,
             order: 1,
-            classIds: ['other-class', '1292218'],
+            classIds: separateStages ? ['1292218'] : ['other-class', '1292218'],
             profile: ResultProfile.standard,
             profileSource: ResultProfileSource.eq,
           ),
@@ -2051,6 +2110,17 @@ class _PerClassStageRepository extends _FakeResultsRepository {
       );
 
   final stageRequests = <({String classId, String stageId})>[];
+  final splitRequests = <({String classId, String stageId})>[];
+
+  @override
+  Stream<List<SplitDef>> watchStageSplitDefs(
+    String eventId,
+    String stageId,
+    String classId,
+  ) {
+    splitRequests.add((classId: classId, stageId: stageId));
+    return super.watchStageSplitDefs(eventId, stageId, classId);
+  }
 
   @override
   Stream<List<ResultClass>> watchClasses(String eventId) => Stream.value(const [
