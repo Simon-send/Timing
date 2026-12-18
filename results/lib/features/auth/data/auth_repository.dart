@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
@@ -27,10 +28,23 @@ abstract class AuthRepository {
 }
 
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository({FirebaseAuth? auth, this.onGoogleUserCreated})
-    : _auth = auth ?? FirebaseAuth.instance;
+  FirebaseAuthRepository({
+    FirebaseAuth? auth,
+    this.onGoogleUserCreated,
+    this.language,
+    this.accountMail,
+  }) : _auth = auth ?? FirebaseAuth.instance;
 
+  final String Function()? language;
   final FirebaseAuth _auth;
+  final Future<void> Function(Map<String, String>)? accountMail;
+
+  static Future<void> requestAccountMail(Map<String, String> data) async {
+    await FirebaseFunctions.instanceFor(region: 'europe-west1')
+        .httpsCallable('requestPlottingAccountMail')
+        .call<void>({...data, 'app': 'results'});
+  }
+
   final Future<void> Function(String uid)? onGoogleUserCreated;
 
   @override
@@ -107,7 +121,21 @@ class FirebaseAuthRepository implements AuthRepository {
           consentError = const RegistrationConsentSaveException();
         }
       }
-      await credential.user?.sendEmailVerification();
+      final user = credential.user;
+      if (user == null) throw StateError('Missing user');
+      try {
+        if (accountMail == null) {
+          await user.sendEmailVerification();
+        } else {
+          await accountMail!({
+            'kind': 'verify',
+            'uid': user.uid,
+            'lang': language?.call() ?? 'nb',
+          });
+        }
+      } on Object {
+        throw const VerificationDeliveryException();
+      }
       if (consentError != null) throw consentError;
     } finally {
       await _auth.signOut();
@@ -115,8 +143,22 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> sendPasswordResetEmail({required String email}) {
-    return _auth.sendPasswordResetEmail(email: email);
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    if (accountMail != null) {
+      await accountMail!({
+        'kind': 'reset',
+        'email': email,
+        'lang': language?.call() ?? 'nb',
+      });
+      return;
+    }
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (error) {
+      if (error.code != 'user-not-found' && error.code != 'user-disabled') {
+        rethrow;
+      }
+    }
   }
 
   @override
@@ -157,4 +199,8 @@ class AuthWebEnvironmentException implements Exception {
 
 class RegistrationConsentSaveException implements Exception {
   const RegistrationConsentSaveException();
+}
+
+class VerificationDeliveryException implements Exception {
+  const VerificationDeliveryException();
 }

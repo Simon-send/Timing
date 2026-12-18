@@ -66,3 +66,11 @@ skiskytinganalysen per løper.
 5. Kjør `node scripts/cleanup-legacy-results.js <eventId...>` for å fjerne gamle
    `results`- og `splitDefs`-samlinger under klassene. Skriptet nekter å rydde en
    klasse dersom det ikke finner en tilsvarende v3-stageklasse.
+
+### E-post fra Plotting
+
+`deploy-web.sh` støtter `PLOTTING_ACCOUNT_MAIL=true` etter at felles
+kontopost i europe-west1 og bekreftelsessiden på analyse.plotting.live er
+publisert og testet. Krever App Check. Ved registrering og glemt passord
+bruker klienten da `requestPlottingAccountMail` for e-post fra
+`Plotting <konto@plotting.live>`. Uten flagget brukes Firebase Auth som før.
