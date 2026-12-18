@@ -44,6 +44,28 @@ class FakeUser implements User {
 }
 
 void main() {
+  test('verification failure explains how to recover an existing account', () {
+    expect(
+      authErrorMessage(const VerificationDeliveryException()),
+      contains('analyse.plotting.live'),
+    );
+  });
+
+  test('custom reset sends only address, language and purpose', () async {
+    final requests = <Map<String, String>>[];
+    final repository = FirebaseAuthRepository(
+      auth: _NoAuth(),
+      language: () => 'en',
+      accountMail: (request) async => requests.add(request),
+    );
+    await repository.sendPasswordResetEmail(email: 'runner@example.com');
+    expect(requests.single, {
+      'kind': 'reset',
+      'email': 'runner@example.com',
+      'lang': 'en',
+    });
+  });
+
   for (final width in [320.0, 375.0, 430.0]) {
     testWidgets('login fits $width px with keyboard', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -152,4 +174,9 @@ void main() {
     auth.login.complete();
     await tester.pump();
   });
+}
+
+class _NoAuth implements FirebaseAuth {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -40,6 +40,10 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return FirebaseAuthRepository(
+    accountMail: const bool.fromEnvironment('PLOTTING_ACCOUNT_MAIL')
+        ? FirebaseAuthRepository.requestAccountMail
+        : null,
+    language: () => ref.read(settingsControllerProvider).locale.languageCode,
     auth: ref.watch(firebaseAuthProvider),
     onGoogleUserCreated: (uid) async {
       markSignupPending(uid, 'results-google');

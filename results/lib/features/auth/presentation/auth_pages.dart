@@ -637,8 +637,11 @@ String authErrorMessage(Object error) {
   if (error is AuthWebEnvironmentException) {
     return 'Google-innlogging krever at nettsiden åpnes via http:// eller https://, ikke som en lokal fil.';
   }
+  if (error is VerificationDeliveryException) {
+    return 'Kontoen er opprettet, men vi kunne ikke sende bekreftelsen. Logg inn på analyse.plotting.live med samme e-post og passord for å be om en ny lenke.';
+  }
   if (error is EmailNotVerifiedException) {
-    return 'E-postadressen er ikke bekreftet. Åpne bekreftelseslenken vi sendte før du logger inn.';
+    return 'E-postadressen er ikke bekreftet. Åpne lenken i e-posten eller logg inn på analyse.plotting.live for å be om en ny lenke.';
   }
   if (error is FirebaseAuthException) {
     return switch (error.code) {

@@ -69,6 +69,7 @@ test("preview uses the installed CLI and disables authorized-domain changes", ()
   expect(buildArgs).toEqual([
     "build", "web", "--release", "--pwa-strategy=none",
     expect.stringMatching(new RegExp(`^--output=${fixture}/plotting-web\\.`)),
+    "--dart-define=PLOTTING_ACCOUNT_MAIL=false",
     "--dart-define=FIREBASE_APP_CHECK_SITE_KEY=public-fixture-key",
   ]);
   const staging = buildArgs[4].slice("--output=".length);
@@ -79,6 +80,12 @@ test("preview uses the installed CLI and disables authorized-domain changes", ()
     "hosting:channel:deploy", "security-review", "--expires", "7d",
     "--project", "time-plotting", "--no-authorized-domains",
   ]);
+});
+
+test("custom account mail is enabled only for an opted-in build", () => {
+  const result = runScript("preview", {PLOTTING_ACCOUNT_MAIL: "true"});
+  expect(result.status).toBe(0);
+  expect(result.calls[2].args).toContain("--dart-define=PLOTTING_ACCOUNT_MAIL=true");
 });
 
 test.each(["preview", "publish"])("missing installed CLI stops %s before any build or fallback", (mode) => {

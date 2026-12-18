@@ -19,6 +19,7 @@ cd ../results
 flutter analyze
 flutter test
 flutter build web --release --pwa-strategy=none --output="$staging" \
+  --dart-define="PLOTTING_ACCOUNT_MAIL=${PLOTTING_ACCOUNT_MAIL:-false}" \
   --dart-define="FIREBASE_APP_CHECK_SITE_KEY=$EQ_APP_CHECK_SITE_KEY"
 node ../eq-importer/verify-web-build.mjs "$staging"
 cd ../eq-importer
