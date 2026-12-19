@@ -69,7 +69,7 @@ Flutter must never update code balances, grants, events, or usage directly.
 | `createRundeanalyseCode` | `{code?, label?, credits, expiresAtMs?, active?}` | The new plaintext `code` in the creation response, its opaque `codeId`, and code metadata. Administrator only. |
 | `setRundeanalyseConfig` | Any of `{freeAnalysisLimit, freePeriodDays, offerEnabled}` | `{config}`. Administrator only. |
 | `upsertRundeanalyseEvent` | `{eventId?, name, startAtMs, endAtMs, goalLatitude, goalLongitude, radiusMeters, active?}` | `{event}`. Administrator only. |
-| `searchRundeanalyseBetaUsers` | `{query?, cursor?}` | Administrator only. Omit the query for members. Full emails use direct lookup. Other searches use case-insensitive substring matching across batches of 100 Rundeanalyse accounts. Follow the cursor even for an empty batch. |
+| `searchRundeanalyseBetaUsers` | `{query?, cursor?}` | Administrator only. Omit the query for members. Exact email matches use direct lookup. Other searches, including partial email addresses, use case-insensitive substring matching across batches of 100 Rundeanalyse accounts. Follow the cursor even for an empty batch. |
 | `setRundeanalyseBetaMembership` | `{uid, active}` | Administrator only. Changing membership resets sharing and records the change in the audit log. |
 | `grantRundeanalyseAnnualAccess` | `{uid? \| email?, accessUntilMs}` | `{uid, email, annualAccessUntilMs}`. Administrator only. |
 | `getRundeanalyseAdminOverview` | `{limit?}` | Configuration, total/today source counts and recent code, event, and user summaries. Administrator only. |

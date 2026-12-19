@@ -1027,10 +1027,13 @@ class RundeanalyseAccessService {
       await this.db.runTransaction((tx) => this._assertAccountsActive(tx, actor.uid));
       const {users} = await this.auth.getUsers([{email: term}]);
       const user = users[0];
-      if (!user) return {items: [], cursor: null};
-      const doc = await this._userRef(user.uid).get();
-      const item = doc.exists && betaUserSummary(user, safeData(doc));
-      return {items: item ? [item] : [], cursor: null};
+      if (user) {
+        const doc = await this._userRef(user.uid).get();
+        const item = doc.exists && betaUserSummary(user, safeData(doc));
+        if (item) return {items: [item], cursor: null};
+      }
+      // An address fragment can look complete. On a miss, continue the
+      // same paginated search as for names and shorter fragments.
     }
     const docs = await this.db.runTransaction(async (transaction) => {
       await this._assertAccountsActive(transaction, actor.uid);

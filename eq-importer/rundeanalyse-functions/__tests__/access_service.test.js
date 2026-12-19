@@ -742,7 +742,7 @@ describe("beta programme", () => {
     await expect(service.searchBetaUsers(verifiedRequest())).rejects.toMatchObject({code: "permission-denied"});
     await expect(service.setBetaMembership(verifiedRequest(target.uid, {uid: target.uid, active: true})))
       .rejects.toMatchObject({code: "permission-denied"});
-    for (const query of ["åSE", "TEST@EXAMPLE", "TEST@EXAMPLE.ORG"]) {
+    for (const query of ["åSE", "TEST@EXAMPLE", "TEST@EXAMPLE.O", "EST@EXAMPLE.ORG", "TEST@EXAMPLE.ORG"]) {
       expect((await service.searchBetaUsers(adminRequest({query}))).items).toMatchObject([{uid: target.uid, active: false}]);
     }
     expect((await service.searchBetaUsers(adminRequest())).items).toEqual([]);
