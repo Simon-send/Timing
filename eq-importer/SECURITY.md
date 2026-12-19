@@ -1,5 +1,19 @@
 # Sikkerhetsoppsett
 
+## Lesing fra Resultater
+
+Utøversøk skal bruke `limit(12)` uten offset. Klienten henter klubber og
+utøvere direkte på ID. Eierens profil og innstillinger leses fra henholdsvis
+`profile/main` og `settings/app`. Favorittlisten kan fortsatt hentes samlet.
+Reglene lar offentlige konkurranser og resultater være åpne. Flere forespørsler
+kan fortsatt hente store mengder offentlige data og utløse lesekostnader.
+
+Kontroller endringer i en testinstans med samme klientversjoner før utrulling.
+Følg med på dokumentlesinger, nettverkstrafikk og avviste kall. Sjekk App
+Check-målinger for alle legitime klienter før eventuell håndheving i Firestore.
+App Check på en funksjon gjelder bare denne funksjonen. Budsjettvarsler må
+følges opp av en operatør og stanser ikke forbruk.
+
 ## Punkt 1: standard Compute-servicekonto med `roles/editor`
 
 Dette er den viktigste sikkerhetsendringen. Cloud Functions skal bruke

@@ -39,7 +39,18 @@ does not import, export, or modify the existing EQ importer functions.
 
 `RUNDEANALYSE_ENFORCE_APP_CHECK=true` enables callable App Check enforcement at
 the next function deployment. Leave it off until the Flutter app has registered
-App Check successfully.
+App Check successfully. Use the same setting in the saved functions when
+both clients have been verified. Missing means false. Invalid values stop
+startup. The flag does not control direct Firestore reads.
+
+Each callable scales to five instances with concurrency 16. Each warm
+instance admits an initial burst of 60 calls and refills 15 per second.
+Explicit code entry has a separate burst of 30 and refills three per
+second, leaving ordinary session requests independent. These are initial
+operational settings, not a global quota. A restart resets the counters.
+Requests over 16 KiB or over budget are rejected before the access service
+reads or writes Firestore. Monitor latency, throttling, read counts and event peaks
+before tuning. Retry temporary failures with the same idempotency key.
 
 ## Beta membership
 
@@ -58,7 +69,7 @@ Flutter must never update code balances, grants, events, or usage directly.
 | `createRundeanalyseCode` | `{code?, label?, credits, expiresAtMs?, active?}` | The new plaintext `code` in the creation response, its opaque `codeId`, and code metadata. Administrator only. |
 | `setRundeanalyseConfig` | Any of `{freeAnalysisLimit, freePeriodDays, offerEnabled}` | `{config}`. Administrator only. |
 | `upsertRundeanalyseEvent` | `{eventId?, name, startAtMs, endAtMs, goalLatitude, goalLongitude, radiusMeters, active?}` | `{event}`. Administrator only. |
-| `searchRundeanalyseBetaUsers` | `{query?, cursor?}` | Administrator only. Omit the query for members. Full emails use direct lookup. Other searches use case-insensitive substring matching across batches of 100 Rundeanalyse accounts. Follow the cursor even for an empty batch. |
+| `searchRundeanalyseBetaUsers` | `{query?, cursor?}` | Administrator only. Omit the query for members. Exact email matches use direct lookup. Other searches, including partial email addresses, use case-insensitive substring matching across batches of 100 Rundeanalyse accounts. Follow the cursor even for an empty batch. |
 | `setRundeanalyseBetaMembership` | `{uid, active}` | Administrator only. Changing membership resets sharing and records the change in the audit log. |
 | `grantRundeanalyseAnnualAccess` | `{uid? \| email?, accessUntilMs}` | `{uid, email, annualAccessUntilMs}`. Administrator only. |
 | `getRundeanalyseAdminOverview` | `{limit?}` | Configuration, total/today source counts and recent code, event, and user summaries. Administrator only. |
