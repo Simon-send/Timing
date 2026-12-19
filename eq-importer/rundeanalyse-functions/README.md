@@ -16,8 +16,8 @@ does not import, export, or modify the existing EQ importer functions.
    runtime roles:
    - `roles/datastore.user`, limited to the default Firestore database when
      possible;
-   - `roles/firebaseauth.viewer`, used only to find a recipient for a manual
-     annual-access grant;
+   - `roles/firebaseauth.viewer`, used for account lookups for grants and
+     beta membership;
    - `roles/logging.logWriter`; and
    - `roles/secretmanager.secretAccessor` on `RUNDEANALYSE_CODE_PEPPER`.
 
@@ -52,6 +52,10 @@ Requests over 16 KiB or over budget are rejected before the access service
 reads or writes Firestore. Monitor latency, throttling, read counts and event peaks
 before tuning. Retry temporary failures with the same idempotency key.
 
+## Beta membership
+
+Deploy this codebase and the matching Rundeanalyse saved/group functions before the web client. Existing accounts require no migration. Missing `betaActive` and `betaSharing` flags default to false. Access status returns both flags. Event matches take precedence, otherwise active members use source `beta` without spending credits or changing billing. Removing membership restores ordinary access checks. Only the account owner can enable profile sharing through the saved functions. The existing rules deny direct access to entitlement documents.
+
 ## Callable contract
 
 All callables run in `europe-west1`. Mutating calls are server-controlled;
@@ -65,6 +69,8 @@ Flutter must never update code balances, grants, events, or usage directly.
 | `createRundeanalyseCode` | `{code?, label?, credits, expiresAtMs?, active?}` | The new plaintext `code` in the creation response, its opaque `codeId`, and code metadata. Administrator only. |
 | `setRundeanalyseConfig` | Any of `{freeAnalysisLimit, freePeriodDays, offerEnabled}` | `{config}`. Administrator only. |
 | `upsertRundeanalyseEvent` | `{eventId?, name, startAtMs, endAtMs, goalLatitude, goalLongitude, radiusMeters, active?}` | `{event}`. Administrator only. |
+| `searchRundeanalyseBetaUsers` | `{query?, cursor?}` | Administrator only. Omit the query for members. Full emails use direct lookup. Other searches use case-insensitive substring matching across batches of 100 Rundeanalyse accounts. Follow the cursor even for an empty batch. |
+| `setRundeanalyseBetaMembership` | `{uid, active}` | Administrator only. Changing membership resets sharing and records the change in the audit log. |
 | `grantRundeanalyseAnnualAccess` | `{uid? \| email?, accessUntilMs}` | `{uid, email, annualAccessUntilMs}`. Administrator only. |
 | `getRundeanalyseAdminOverview` | `{limit?}` | Configuration, total/today source counts and recent code, event, and user summaries. Administrator only. |
 

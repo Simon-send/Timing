@@ -200,3 +200,13 @@ exports.getRundeanalyseAdminOverview = callable(
   "getRundeanalyseAdminOverview",
   (service, request) => service.getAdminOverview(request),
 );
+
+exports.searchRundeanalyseBetaUsers = callable(
+  "searchRundeanalyseBetaUsers",
+  (service, request) => service.searchBetaUsers(request),
+);
+
+exports.setRundeanalyseBetaMembership = callable(
+  "setRundeanalyseBetaMembership",
+  (service, request) => service.setBetaMembership(request),
+);
