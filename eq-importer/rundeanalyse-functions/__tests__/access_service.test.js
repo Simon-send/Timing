@@ -729,3 +729,72 @@ describe("RundeanalyseAccessService", () => {
     expect(dateKeyFor(Date.UTC(2026, 0, 1, 23, 30))).toBe("2026-01-02");
   });
 });
+
+describe("beta programme", () => {
+  const path = "rundeanalyseUsers/athlete-1";
+  const target = {uid: "athlete-1", displayName: "Åse Ski", email: "test@example.org", emailVerified: true};
+  const directory = {
+    getUser: async () => target,
+    getUsers: async (ids) => ({users: ids.some(({uid, email}) => uid === target.uid || email === target.email) ? [target] : []}),
+  };
+  test("only admins can search existing accounts and manage membership", async () => {
+    const {service, db} = makeService({[path]: {}}, directory);
+    await expect(service.searchBetaUsers(verifiedRequest())).rejects.toMatchObject({code: "permission-denied"});
+    await expect(service.setBetaMembership(verifiedRequest(target.uid, {uid: target.uid, active: true})))
+      .rejects.toMatchObject({code: "permission-denied"});
+    for (const query of ["åSE", "TEST@EXAMPLE", "TEST@EXAMPLE.ORG"]) {
+      expect((await service.searchBetaUsers(adminRequest({query}))).items).toMatchObject([{uid: target.uid, active: false}]);
+    }
+    expect((await service.searchBetaUsers(adminRequest())).items).toEqual([]);
+    db.documents.set("rundeanalyseAccountDeletions/athlete-1", {status: "deleting"});
+    await expect(service.setBetaMembership(adminRequest({uid: target.uid, active: true})))
+      .rejects.toMatchObject({code: "failed-precondition"});
+  });
+
+  test("full email lookup excludes other products and unverified accounts", async () => {
+    const request = adminRequest({query: target.email});
+    const other = makeService({}, directory);
+    expect((await other.service.searchBetaUsers(request)).items).toEqual([]);
+    const unverified = {...target, emailVerified: false};
+    const {service} = makeService({[path]: {}}, {
+      getUsers: async () => ({users: [unverified]}),
+      getUser: async () => unverified,
+    });
+    expect((await service.searchBetaUsers(request)).items).toEqual([]);
+    await expect(service.setBetaMembership(adminRequest({uid: target.uid, active: true})))
+      .rejects.toMatchObject({code: "failed-precondition"});
+  });
+
+  test("search also finds users after the first 100", async () => {
+    const seed = {};
+    // Place the target after the first batch in the fake directory.
+    for (let i = 0; i < 100; i++) seed[`rundeanalyseUsers/u${i}`] = {};
+    seed[path] = {};
+    const {service} = makeService(seed, directory);
+    const first = await service.searchBetaUsers(adminRequest({query: "åse"}));
+    expect(first.items).toEqual([]);
+    const last = await service.searchBetaUsers(adminRequest({query: "åse", cursor: first.cursor}));
+    expect(last.items[0].uid).toBe(target.uid);
+    expect(last.cursor).toBeNull();
+  });
+
+  test("unlimited access preserves credit balances, supports retries and can be revoked", async () => {
+    const {db, service} = makeService({[path]: {freeAnalysesUsed: 25, bonusAnalysesRemaining: 1}}, directory);
+    const change = (active) => service.setBetaMembership(adminRequest({uid: target.uid, active}));
+    await change(true);
+    db.documents.get(path).betaSharing = true;
+    await change(true);
+    expect((await service.searchBetaUsers(adminRequest())).items).toMatchObject([{uid: target.uid, active: true}]);
+    expect((await service.getAccessStatus(verifiedRequest())).access).toMatchObject({betaActive: true, betaSharing: true});
+    const run = (i) => service.consumeAnalysis(verifiedRequest(target.uid, {idempotencyKey: "beta-analysis-" + i}));
+    for (const i of [1, 1, 2]) expect((await run(i)).access.source).toBe("beta");
+    expect(db.data(path)).toMatchObject({freeAnalysesUsed: 25, bonusAnalysesRemaining: 1,
+      totalAnalyses: 2, usageBySource: {beta: 2}});
+    await change(false);
+    expect((await run(3)).access.source).toBe("bonus");
+    expect((await run(4)).allowed).toBe(false);
+    await change(true);
+    expect(db.data(path).betaSharing).toBe(false);
+    expect([...db.documents.values()].filter((item) => item.action === "beta-granted")).toHaveLength(2);
+  });
+});
