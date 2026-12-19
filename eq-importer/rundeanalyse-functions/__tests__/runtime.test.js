@@ -28,7 +28,12 @@ jest.mock("../access_service", () => ({
       return {allowed: true};
     }
 
-    consumeAnalysis() {
+    codeIdForGuestSession(token) {
+      return token.length === 43 ? "code-1" : undefined;
+    }
+
+    consumeAnalysis(request) {
+      if (request.guestSessionCodeId) return {allowed: true, session: request.guestSessionCodeId};
       return {allowed: true, access: {source: "code", codeId: "code-1"}};
     }
 
@@ -57,6 +62,10 @@ test("uses Firebase Hosting's reserved __session cookie for guest codes", async 
     "Set-Cookie",
     expect.stringMatching(/^__session=[^;]+; Path=\/api\/consume; HttpOnly; Secure; SameSite=Strict;/),
   );
+  const cookie = append.mock.calls[0][1].split(";")[0];
+  await expect(consumeRundeanalyseAnalysis({
+    rawRequest: {headers: {cookie: `other=value; ${cookie}`}},
+  })).resolves.toEqual({allowed: true, session: "code-1"});
 });
 
 test("rejects oversized access requests before initializing Admin", async () => {

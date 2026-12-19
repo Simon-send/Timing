@@ -48,8 +48,8 @@ instance admits an initial burst of 60 calls and refills 15 per second.
 Explicit code entry has a separate burst of 30 and refills three per
 second, leaving ordinary session requests independent. These are initial
 operational settings, not a global quota. A restart resets the counters.
-Requests over 16 KiB or over budget are rejected before the Admin SDK is
-used. Monitor latency, throttling, read counts and legitimate event peaks
+Requests over 16 KiB or over budget are rejected before the access service
+reads or writes Firestore. Monitor latency, throttling, read counts and event peaks
 before tuning. Retry temporary failures with the same idempotency key.
 
 ## Callable contract
