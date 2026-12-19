@@ -149,6 +149,7 @@ function uniqueStrings(values) {
 function sourceCounts(data) {
   const counts = data && typeof data === "object" ? data : {};
   return {
+    beta: Number.isInteger(counts.beta) ? counts.beta : 0,
     annual: Number.isInteger(counts.annual) ? counts.annual : 0,
     bonus: Number.isInteger(counts.bonus) ? counts.bonus : 0,
     code: Number.isInteger(counts.code) ? counts.code : 0,
@@ -216,6 +217,12 @@ function codeSummary(codeId, code, nowMs) {
   };
 }
 
+function betaUserSummary(user, account) {
+  const active = account.betaActive === true;
+  if (!user || (!active && (user.disabled || !user.emailVerified))) return null;
+  return {uid: user.uid, displayName: user.displayName || account.displayName || "", email: user.email || "", active};
+}
+
 function accessStatusForUser(config, user, accountCreatedAtMs, nowMs) {
   const freePeriodStartedAtMs = Number.isInteger(user.freePeriodStartedAtMs) ?
     user.freePeriodStartedAtMs : accountCreatedAtMs;
@@ -231,6 +238,8 @@ function accessStatusForUser(config, user, accountCreatedAtMs, nowMs) {
 
   return {
     annualAccessUntilMs,
+    betaActive: user.betaActive === true,
+    betaSharing: user.betaActive === true && user.betaSharing === true,
     annualActive: annualAccessUntilMs != null && annualAccessUntilMs > nowMs,
     plusAccessUntilMs,
     bonusAnalysesRemaining,
@@ -241,7 +250,7 @@ function accessStatusForUser(config, user, accountCreatedAtMs, nowMs) {
     freePeriodEndsAtMs,
     freeAllowanceExpires: false,
     freePeriodActive,
-    offerActive: config.offerEnabled && freePeriodActive && freeRemainingAnalyses > 0,
+    offerActive: user.betaActive !== true && config.offerEnabled && freePeriodActive && freeRemainingAnalyses > 0,
   };
 }
 
@@ -617,7 +626,9 @@ class RundeanalyseAccessService {
         };
       } else if (user) {
         const status = accessStatusForUser(config, userData, nowMs, nowMs);
-        if (status.annualActive || (status.plusAccessUntilMs != null && status.plusAccessUntilMs > nowMs)) {
+        if (status.betaActive) {
+          decision = {source: "beta"};
+        } else if (status.annualActive || (status.plusAccessUntilMs != null && status.plusAccessUntilMs > nowMs)) {
           decision = {
             source: "annual",
             annualAccessUntilMs: status.annualActive ? status.annualAccessUntilMs : null,
@@ -999,6 +1010,76 @@ class RundeanalyseAccessService {
           usedAnalyses: 0,
         }),
       };
+    });
+  }
+
+  // The shared Auth directory includes accounts for other products. Only
+  // resolve identities that have already used Rundeanalyse. Page by document
+  // ID so older users without a name, email or usage counter are included.
+  async searchBetaUsers(request) {
+    const actor = this._requireAdmin(request);
+    const data = requireObject(request.data, "data");
+    const term = optionalTrimmedString(data.query, "query", 320)?.normalize("NFC").toLowerCase();
+    const cursor = data.cursor == null ? null : requireId(data.cursor, "cursor");
+    // A full email is a direct lookup even for a large directory. Never
+    // expose the result unless it also has a Rundeanalyse account.
+    if (term && !cursor && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(term)) {
+      await this.db.runTransaction((tx) => this._assertAccountsActive(tx, actor.uid));
+      const {users} = await this.auth.getUsers([{email: term}]);
+      const user = users[0];
+      if (!user) return {items: [], cursor: null};
+      const doc = await this._userRef(user.uid).get();
+      const item = doc.exists && betaUserSummary(user, safeData(doc));
+      return {items: item ? [item] : [], cursor: null};
+    }
+    const docs = await this.db.runTransaction(async (transaction) => {
+      await this._assertAccountsActive(transaction, actor.uid);
+      let query = this.db.collection(COLLECTIONS.users);
+      if (!term) query = query.where("betaActive", "==", true);
+      if (cursor) {
+        const previous = await transaction.get(this._userRef(cursor));
+        if (!previous.exists) throw new AccessError("aborted", "Refresh the search.");
+        query = query.startAfter(previous);
+      }
+      return (await transaction.get(query.limit(101))).docs;
+    });
+    const page = docs.slice(0, 100);
+    const {users} = page.length ? await this.auth.getUsers(page.map(({id}) => ({uid: id}))) : {users: []};
+    const identities = new Map(users.map((user) => [user.uid, user]));
+    const items = [];
+    for (const doc of page) {
+      const item = betaUserSummary(identities.get(doc.id), safeData(doc));
+      if (!item) continue;
+      if (term && ![item.displayName, item.email].some((text) => text.normalize("NFC").toLowerCase().includes(term))) continue;
+      items.push(item);
+    }
+    return {items, cursor: docs.length > page.length ? page.at(-1).id : null};
+  }
+
+  async setBetaMembership(request) {
+    const actor = this._requireAdmin(request);
+    const data = requireObject(request.data, "data");
+    const uid = requireId(data.uid, "uid");
+    if (!uid || typeof data.active !== "boolean") throw new AccessError("invalid-argument", "Invalid membership.");
+    const ref = this._userRef(uid);
+    return this.db.runTransaction(async (transaction) => {
+      await this._assertAccountsActive(transaction, actor.uid, uid);
+      const doc = await transaction.get(ref);
+      if (!doc.exists) throw new AccessError("not-found", "Unknown Rundeanalyse account.");
+      if ((doc.data().betaActive === true) !== data.active) {
+        if (data.active) {
+          const target = await this.auth.getUser(uid);
+          if (target.disabled || !target.emailVerified) throw new AccessError("failed-precondition", "Verified account required.");
+        }
+        const nowMs = this.nowMs();
+        // A new membership must never restore a previous sharing choice.
+        transaction.set(ref, {betaActive: data.active, betaSharing: false, betaChangedAtMs: nowMs}, {merge: true});
+        transaction.set(this._adminAuditRef(`beta_${crypto.randomUUID()}`), {
+          action: data.active ? "beta-granted" : "beta-revoked",
+          actorUid: actor.uid, targetUid: uid, occurredAtMs: nowMs,
+        });
+      }
+      return {active: data.active};
     });
   }
 
