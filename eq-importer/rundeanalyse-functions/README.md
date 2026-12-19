@@ -39,7 +39,18 @@ does not import, export, or modify the existing EQ importer functions.
 
 `RUNDEANALYSE_ENFORCE_APP_CHECK=true` enables callable App Check enforcement at
 the next function deployment. Leave it off until the Flutter app has registered
-App Check successfully.
+App Check successfully. Use the same setting in the saved functions when
+both clients have been verified. Missing means false. Invalid values stop
+startup. The flag does not control direct Firestore reads.
+
+Each callable scales to five instances with concurrency 16. Each warm
+instance admits an initial burst of 60 calls and refills 15 per second.
+Explicit code entry has a separate burst of 30 and refills three per
+second, leaving ordinary session requests independent. These are initial
+operational settings, not a global quota. A restart resets the counters.
+Requests over 16 KiB or over budget are rejected before the Admin SDK is
+used. Monitor latency, throttling, read counts and legitimate event peaks
+before tuning. Retry temporary failures with the same idempotency key.
 
 ## Callable contract
 

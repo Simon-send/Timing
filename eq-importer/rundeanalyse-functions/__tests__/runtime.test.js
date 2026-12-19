@@ -15,7 +15,7 @@ jest.mock("firebase-admin/app", () => {
 jest.mock("firebase-admin/auth", () => ({getAuth: jest.fn(() => ({}))}));
 jest.mock("firebase-admin/firestore", () => ({getFirestore: jest.fn(() => ({}))}));
 jest.mock("firebase-functions/v2/https", () => ({
-  onCall: (_, handler) => handler,
+  onCall: (options, handler) => Object.assign(handler, {options}),
   HttpsError: Error,
 }));
 jest.mock("firebase-functions/params", () => ({
@@ -57,4 +57,47 @@ test("uses Firebase Hosting's reserved __session cookie for guest codes", async 
     "Set-Cookie",
     expect.stringMatching(/^__session=[^;]+; Path=\/api\/consume; HttpOnly; Secure; SameSite=Strict;/),
   );
+});
+
+test("rejects oversized access requests before initializing Admin", async () => {
+  jest.resetModules();
+  const {getRundeanalyseAccessStatus} = require("../index");
+  await expect(getRundeanalyseAccessStatus({
+    rawRequest: {rawBody: Buffer.alloc(16385)},
+  })).rejects.toThrow("invalid-argument");
+  expect(require("firebase-admin/app").initializeApp).not.toHaveBeenCalled();
+});
+
+test("code entry has an independent, replenishing budget", async () => {
+  jest.resetModules();
+  const clock = jest.spyOn(performance, "now").mockReturnValue(0);
+  try {
+    const {consumeRundeanalyseAnalysis: consume} = require("../index");
+    const request = {data: {code: "CLUB"}};
+    for (let n = 0; n < 30; n++) await consume(request);
+    await expect(consume(request)).rejects.toThrow("unavailable");
+    await expect(consume({rawRequest: {headers: {cookie: "__session=%"}}})).resolves.toMatchObject({allowed: true});
+    clock.mockReturnValue(1000);
+    await expect(consume(request)).resolves.toMatchObject({allowed: true});
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("every access function honors App Check and scaling settings", () => {
+  const previous = process.env.RUNDEANALYSE_ENFORCE_APP_CHECK;
+  try {
+    process.env.RUNDEANALYSE_ENFORCE_APP_CHECK = "true";
+    jest.resetModules();
+    for (const handler of Object.values(require("../index"))) {
+      expect(handler.options).toMatchObject({enforceAppCheck: true, maxInstances: 5, concurrency: 16});
+    }
+    process.env.RUNDEANALYSE_ENFORCE_APP_CHECK = "typo";
+    jest.resetModules();
+    expect(() => require("../index")).toThrow("RUNDEANALYSE_ENFORCE_APP_CHECK");
+  } finally {
+    if (previous == null) delete process.env.RUNDEANALYSE_ENFORCE_APP_CHECK;
+    else process.env.RUNDEANALYSE_ENFORCE_APP_CHECK = previous;
+    jest.resetModules();
+  }
 });

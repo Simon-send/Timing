@@ -13,7 +13,11 @@ const PROJECT_ID = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "tim
 const RUNTIME_SERVICE_ACCOUNT = process.env.RUNDEANALYSE_RUNTIME_SERVICE_ACCOUNT ||
   `rundeanalyse-runtime@${PROJECT_ID}.iam.gserviceaccount.com`;
 const codePepper = defineSecret("RUNDEANALYSE_CODE_PEPPER");
-const enforceAppCheck = process.env.RUNDEANALYSE_ENFORCE_APP_CHECK === "true";
+const appCheckSetting = process.env.RUNDEANALYSE_ENFORCE_APP_CHECK ?? "false";
+if (!["true", "false"].includes(appCheckSetting)) {
+  throw new Error("RUNDEANALYSE_ENFORCE_APP_CHECK must be true or false.");
+}
+const enforceAppCheck = appCheckSetting === "true";
 // Firebase Hosting forwards only this cookie to rewritten Cloud Functions.
 const GUEST_SESSION_COOKIE = "__session";
 
@@ -25,12 +29,14 @@ function isVerifiedAccount(request) {
 }
 
 function guestSessionToken(request) {
-  const header = request.rawRequest && request.rawRequest.headers.cookie;
+  const header = request.rawRequest?.headers?.cookie;
   if (typeof header !== "string") return undefined;
   const prefix = `${GUEST_SESSION_COOKIE}=`;
   const part = header.split(";").map((value) => value.trim())
     .find((value) => value.startsWith(prefix));
-  return part ? decodeURIComponent(part.slice(prefix.length)) : undefined;
+  // The server issues only base64url values, which need no URL decoding.
+  const token = part?.slice(prefix.length);
+  return token && /^[A-Za-z0-9_-]{32,128}$/.test(token) ? token : undefined;
 }
 
 function setGuestSessionCookie(request, token, maxAgeSeconds) {
@@ -64,18 +70,45 @@ function getService() {
   });
 }
 
+// Per warm instance. Keep code entry separate from normal status and session
+// traffic. No client identifiers, extra writes or shared IP quota at a race.
+function budget(burst, perSecond) {
+  let available = burst;
+  let last = performance.now();
+  return () => {
+    const now = performance.now();
+    available = Math.min(burst, available + (now - last) * perSecond / 1000);
+    last = now;
+    if (available < 1) throw new HttpsError("unavailable", "Please try again later.");
+    available--;
+  };
+}
+
 function callable(operation, handler) {
+  const ordinary = budget(60, 15);
+  const entry = budget(30, 3);
   return onCall({
     region: FUNCTION_REGION,
     serviceAccount: RUNTIME_SERVICE_ACCOUNT,
+    maxInstances: 5,
+    concurrency: 16,
     enforceAppCheck,
     secrets: [codePepper],
   }, async (request) => {
+    if (request.rawRequest?.rawBody?.length > 16 * 1024) {
+      throw new HttpsError("invalid-argument", "Request too large.");
+    }
+    const suppliedCode = typeof request.data?.code === "string" &&
+      request.data.code.trim() !== "";
+    if (operation === "linkRundeanalyseCode" ||
+        (operation === "consumeRundeanalyseAnalysis" && suppliedCode)) {
+      entry();
+    } else {
+      ordinary();
+    }
     try {
       const service = getService();
       const guest = !isVerifiedAccount(request);
-      const suppliedCode = typeof request.data?.code === "string" &&
-        request.data.code.trim() !== "";
       let sessionToken;
       if (operation === "consumeRundeanalyseAnalysis" && guest && !suppliedCode) {
         sessionToken = guestSessionToken(request);
@@ -102,10 +135,7 @@ function callable(operation, handler) {
       if (error instanceof AccessError) {
         throw new HttpsError(error.code, error.message, error.details);
       }
-      console.error("Rundeanalyse callable failed.", {
-        operation,
-        message: error && error.message || String(error),
-      });
+      console.error("Rundeanalyse callable failed.", {operation});
       throw new HttpsError("internal", "The access request could not be completed.");
     }
   });

@@ -14,8 +14,11 @@ const {
   doc,
   getDoc,
   getDocs,
+  limit,
+  query,
   setDoc,
   updateDoc,
+  where,
 } = require("firebase/firestore");
 const {buildResultUpdate} = require("../scripts/scrub-public-sensitive-fields");
 
@@ -192,6 +195,40 @@ test("detailed result analysis is not publicly readable", async () => {
     db,
     "events/1/stages/1/classes/1/results/1/privateAnalysis/current",
   )));
+});
+
+test("directory reads match the client search and individual lookups", async () => {
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "athletes/a"), {normalizedName: "test"});
+    await setDoc(doc(db, "clubs/c"), {name: "Club"});
+  });
+  for (const context of [testEnvironment.unauthenticatedContext(),
+    testEnvironment.authenticatedContext("member", {email_verified: true})]) {
+    const db = context.firestore();
+    const athletes = collection(db, "athletes");
+    const results = await assertSucceeds(getDocs(query(athletes,
+      where("normalizedName", "==", "test"), limit(12))));
+    expect(results.docs.map((item) => item.id)).toEqual(["a"]);
+    await assertSucceeds(getDoc(doc(db, "athletes/a")));
+    await assertSucceeds(getDoc(doc(db, "clubs/c")));
+    await assertFails(getDocs(athletes));
+    await assertFails(getDocs(query(athletes, limit(13))));
+    await assertFails(getDocs(query(collection(db, "clubs"), limit(1))));
+    await assertFails(setDoc(doc(db, "athletes/a"), {normalizedName: "changed"}));
+    await assertFails(setDoc(doc(db, "clubs/c"), {name: "changed"}));
+  }
+});
+
+test("personal singleton reads require the known document ID", async () => {
+  const db = testEnvironment.authenticatedContext("owner", {email_verified: true}).firestore();
+  for (const [section, id] of [["settings", "app"], ["profile", "main"]]) {
+    const base = `users/owner/${section}`;
+    await assertSucceeds(getDoc(doc(db, base, id)));
+    await assertFails(getDoc(doc(db, base, "other")));
+    await assertFails(getDocs(collection(db, base)));
+  }
+  await assertSucceeds(getDocs(collection(db, "users/owner/favoriteAthletes")));
 });
 
 test("only the verified user can access personal settings", async () => {

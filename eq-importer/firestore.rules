@@ -143,7 +143,7 @@ service cloud.firestore {
     }
 
     match /clubs/{clubId} {
-      allow read: if true;
+      allow get: if true;
       allow write: if false;
     }
 
@@ -153,7 +153,12 @@ service cloud.firestore {
     }
 
     match /athletes/{athleteId} {
-      allow read: if true;
+      allow get: if true;
+      // Match the name search in AthleteProfileRepository. Individual
+      // profiles stay public, but a single query cannot fetch the directory.
+      allow list: if request.query.limit != null
+        && request.query.limit <= 12
+        && request.query.get('offset', 0) == 0;
       allow write: if false;
     }
 
@@ -209,7 +214,7 @@ service cloud.firestore {
       allow read, write: if false;
 
       match /settings/{documentId} {
-        allow read: if isVerifiedOwner(userId);
+        allow get: if documentId == 'app' && isVerifiedOwner(userId);
         allow create, update: if isVerifiedOwner(userId)
           && documentId == 'app'
           && validSettingsWrite();
@@ -217,7 +222,7 @@ service cloud.firestore {
       }
 
       match /profile/{documentId} {
-        allow read: if isVerifiedOwner(userId);
+        allow get: if documentId == 'main' && isVerifiedOwner(userId);
         allow create, update: if isVerifiedOwner(userId)
           && documentId == 'main'
           && validProfileWrite();
