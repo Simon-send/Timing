@@ -1,13 +1,13 @@
 const accountConsentVersion = '2026-11-16';
 
+const registrationConsentVersion = '2026-12-20';
+
 class RegistrationChoices {
   const RegistrationChoices({
-    this.privacy = false,
-    this.cloudActivity = false,
+    this.acceptedPrivacyAndCloud = false,
     this.marketingEmail = false,
   });
-  final bool privacy;
-  final bool cloudActivity;
+  final bool acceptedPrivacyAndCloud;
   final bool marketingEmail;
 }
 

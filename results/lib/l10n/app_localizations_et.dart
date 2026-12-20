@@ -750,7 +750,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Vastutav töötleja on Hernes Technologies (registrinumber 938426074). E-posti, konto ID-d ja sisselogimisteenuse antud nime kasutatakse soovitud ühise konto pakkumiseks. Firebase/Google Cloud pakuvad autentimist ja salvestust. Firebase Authentication töötleb andmeid USAs. Kontoandmed säilivad konto kustutamiseni.\n\nPolari impordi ja tegevusandmete, sealhulgas pulsi salvestamise/jagamise nõusolek on eraldi vabatahtlik valik registreerimisel või Minu lehel. Reklaamkirjad on eraldi vabatahtlik valik, algul välja lülitatud ja seal tagasi võetav. Kohalik analüüs ei vaja märkeruutu.\n\nJuurdepääs, parandamine, kustutamine, piiramine või ülekandmine: contact@plotting.live. Vastame kuu jooksul. Saate kaevata Norra andmekaitseasutusele.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Vastutav töötleja on Hernes Technologies (registrinumber 938426074). E-posti, konto ID-d ja sisselogimisteenuse antud nime kasutatakse soovitud ühise konto pakkumiseks. Firebase/Google Cloud pakuvad autentimist ja salvestust. Firebase Authentication töötleb andmeid USAs. Kontoandmed säilivad konto kustutamiseni.\n\nAnnan sõnaselge nõusoleku Polari impordiks ja minu soovitud tegevusfailide salvestamiseks/jagamiseks, sh GPS ja pulss võimalike terviseandmetena. Registreerimisel on pilvesalvestus kohustuslik. Hiljem saad selle privaatsusseadetes välja või sisse lülitada. Reklaamkirjad on eraldi vabatahtlik valik, algul välja lülitatud ja seal tagasi võetav. Kohalik analüüs ei vaja märkeruutu.\n\nJuurdepääs, parandamine, kustutamine, piiramine või ülekandmine: contact@plotting.live. Vastame kuu jooksul. Saate kaevata Norra andmekaitseasutusele.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Sulge';
@@ -796,7 +796,8 @@ class AppLocalizationsEt extends AppLocalizations {
       'Konto loodi ja kinnituskiri saadeti, kuid valikute salvestamine pole kinnitatud. Kinnita e-post ja logi sisse, et registreerimine lõpetada.';
 
   @override
-  String get signupWithoutCloud => 'Konto ilma pilvesalvestuseta';
+  String get registrationCloud =>
+      'Annan sõnaselge nõusoleku Polari impordiks ja minu soovitud tegevusfailide salvestamiseks/jagamiseks, sh GPS ja pulss võimalike terviseandmetena. Registreerimisel on pilvesalvestus kohustuslik. Hiljem saad selle privaatsusseadetes välja või sisse lülitada.';
 
   @override
   String get signupPrivacy => 'Olen lugenud ühise konto privaatsusteavet.';

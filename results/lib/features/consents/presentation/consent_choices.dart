@@ -19,31 +19,19 @@ class ConsentChoices extends StatelessWidget {
       children: [
         _choice(
           context,
-          value.privacy && value.cloudActivity,
-          '${strings.signupPrivacy}\n${strings.signupCloud}',
+          value.acceptedPrivacyAndCloud,
+          '${strings.signupPrivacy}\n${strings.registrationCloud}',
           (v) => RegistrationChoices(
-            privacy: v,
-            cloudActivity: v,
+            acceptedPrivacyAndCloud: v,
             marketingEmail: value.marketingEmail,
           ),
         ),
-        _choice(
-          context,
-          value.privacy && !value.cloudActivity,
-          '${strings.signupWithoutCloud}\n${strings.signupPrivacy}',
-          (v) => RegistrationChoices(
-            privacy: v,
-            marketingEmail: value.marketingEmail,
-          ),
-        ),
-
         _choice(
           context,
           value.marketingEmail,
           strings.signupMarketing,
           (v) => RegistrationChoices(
-            privacy: value.privacy,
-            cloudActivity: value.cloudActivity,
+            acceptedPrivacyAndCloud: value.acceptedPrivacyAndCloud,
             marketingEmail: v,
           ),
         ),

@@ -754,7 +754,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Rekisterinpitäjä on Hernes Technologies (organisaationumero 938426074). Sähköposti, tilitunnus ja kirjautumispalvelun antama nimi käytetään pyydetyn yhteisen tilin tarjoamiseen. Firebase/Google Cloud tarjoavat kirjautumisen ja tallennuksen. Firebase Authentication käsittelee tietoja Yhdysvalloissa. Tilitiedot säilytetään tilin poistamiseen asti.\n\nPolar-tuontiin sekä aktiivisuustietojen, myös sykkeen, tallentamiseen/jakamiseen annetaan erillinen vapaaehtoinen suostumus rekisteröityessä tai Omalla sivulla. Mainossähköposti on erillinen vapaaehtoinen valinta, aluksi pois päältä ja peruttavissa siellä. Paikallinen analyysi ei vaadi valintaruutua.\n\nPyydä pääsyä tietoihin, oikaisua, poistamista, rajoittamista tai siirtoa: contact@plotting.live. Vastaamme kuukaudessa. Voit valittaa Norjan tietosuojaviranomaiselle.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Rekisterinpitäjä on Hernes Technologies (organisaationumero 938426074). Sähköposti, tilitunnus ja kirjautumispalvelun antama nimi käytetään pyydetyn yhteisen tilin tarjoamiseen. Firebase/Google Cloud tarjoavat kirjautumisen ja tallennuksen. Firebase Authentication käsittelee tietoja Yhdysvalloissa. Tilitiedot säilytetään tilin poistamiseen asti.\n\nAnnan nimenomaisen suostumukseni Polar-tuontiin ja pyytämääni aktiivisuustiedostojen tallentamiseen/jakamiseen, mukaan lukien GPS ja syke mahdollisina terveystietoina. Pilvitallennus vaaditaan rekisteröityessä. Voit myöhemmin poistaa sen käytöstä tai ottaa sen käyttöön tietosuoja-asetuksissa. Mainossähköposti on erillinen vapaaehtoinen valinta, aluksi pois päältä ja peruttavissa siellä. Paikallinen analyysi ei vaadi valintaruutua.\n\nPyydä pääsyä tietoihin, oikaisua, poistamista, rajoittamista tai siirtoa: contact@plotting.live. Vastaamme kuukaudessa. Voit valittaa Norjan tietosuojaviranomaiselle.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Sulje';
@@ -801,7 +801,8 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tili luotiin ja vahvistussähköposti lähetettiin, mutta valintojen tallennusta ei vahvistettu. Vahvista sähköposti ja kirjaudu viimeistelemään rekisteröityminen.';
 
   @override
-  String get signupWithoutCloud => 'Tili ilman pilvitallennusta';
+  String get registrationCloud =>
+      'Annan nimenomaisen suostumukseni Polar-tuontiin ja pyytämääni aktiivisuustiedostojen tallentamiseen/jakamiseen, mukaan lukien GPS ja syke mahdollisina terveystietoina. Pilvitallennus vaaditaan rekisteröityessä. Voit myöhemmin poistaa sen käytöstä tai ottaa sen käyttöön tietosuoja-asetuksissa.';
 
   @override
   String get signupPrivacy =>

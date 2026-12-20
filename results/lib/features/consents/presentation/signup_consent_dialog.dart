@@ -98,7 +98,7 @@ class _SignupConsentDialogState extends ConsumerState<SignupConsentDialog> {
   }
 
   Future<void> _save() async {
-    if (busy || !ready || !choices.privacy) return;
+    if (busy || !ready || !choices.acceptedPrivacyAndCloud) return;
     setState(() {
       busy = true;
       failed = false;
@@ -178,7 +178,9 @@ class _SignupConsentDialogState extends ConsumerState<SignupConsentDialog> {
           child: Text(AppLocalizations.of(context).accountPrivacyNoticeClose),
         ),
         FilledButton(
-          onPressed: busy || !ready || !choices.privacy ? null : _save,
+          onPressed: busy || !ready || !choices.acceptedPrivacyAndCloud
+              ? null
+              : _save,
           child: Text(AppLocalizations.of(context).saveConsentChoices),
         ),
       ],

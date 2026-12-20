@@ -753,7 +753,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Verantwortlich ist Hernes Technologies (Organisationsnummer 938426074). E-Mail-Adresse, Konto-ID und gegebenenfalls der Name des Anmeldeanbieters dienen dem angeforderten gemeinsamen Konto. Firebase/Google Cloud stellen Anmeldung und Speicherung bereit. Firebase Authentication verarbeitet Daten in den USA. Kontodaten bleiben bis zur Kontolöschung gespeichert.\n\nDie Einwilligung für Polar-Importe und das Speichern/Teilen von Aktivitätsdaten einschließlich Puls ist bei Registrierung oder auf Meine Seite separat und freiwillig. Werbe-E-Mails sind eine eigene freiwillige Auswahl, anfangs deaktiviert und dort widerrufbar. Lokale Analyse erfordert kein Häkchen.\n\nAuskunft, Berichtigung, Löschung, Einschränkung oder Datenübertragbarkeit: contact@plotting.live. Antwort innerhalb eines Monats. Beschwerden sind bei der norwegischen Datenschutzbehörde möglich.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Verantwortlich ist Hernes Technologies (Organisationsnummer 938426074). E-Mail-Adresse, Konto-ID und gegebenenfalls der Name des Anmeldeanbieters dienen dem angeforderten gemeinsamen Konto. Firebase/Google Cloud stellen Anmeldung und Speicherung bereit. Firebase Authentication verarbeitet Daten in den USA. Kontodaten bleiben bis zur Kontolöschung gespeichert.\n\nIch willige ausdrücklich in Polar-Importe und das Speichern/Teilen angeforderter Aktivitätsdateien ein, einschließlich GPS und Puls als mögliche Gesundheitsdaten. Für die Registrierung ist die Cloud-Speicherung erforderlich. Du kannst sie später in den Datenschutzeinstellungen aus- und einschalten. Werbe-E-Mails sind eine eigene freiwillige Auswahl, anfangs deaktiviert und dort widerrufbar. Lokale Analyse erfordert kein Häkchen.\n\nAuskunft, Berichtigung, Löschung, Einschränkung oder Datenübertragbarkeit: contact@plotting.live. Antwort innerhalb eines Monats. Beschwerden sind bei der norwegischen Datenschutzbehörde möglich.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Schließen';
@@ -799,7 +799,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Konto erstellt und Bestätigungs-E-Mail gesendet, die Auswahl wurde aber nicht bestätigt gespeichert. E-Mail bestätigen und anmelden, um die Registrierung abzuschließen.';
 
   @override
-  String get signupWithoutCloud => 'Konto ohne Cloud-Speicherung';
+  String get registrationCloud =>
+      'Ich willige ausdrücklich in Polar-Importe und das Speichern/Teilen angeforderter Aktivitätsdateien ein, einschließlich GPS und Puls als mögliche Gesundheitsdaten. Für die Registrierung ist die Cloud-Speicherung erforderlich. Du kannst sie später in den Datenschutzeinstellungen aus- und einschalten.';
 
   @override
   String get signupPrivacy =>

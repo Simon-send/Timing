@@ -752,7 +752,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Hernes Technologies (numéro d’organisation 938426074) est responsable du traitement. Votre e-mail, identifiant et éventuel nom du service de connexion servent à fournir le compte commun demandé. Firebase/Google Cloud assurent la connexion et le stockage. Firebase Authentication traite les données aux États-Unis. Les données sont conservées jusqu’à la suppression du compte.\n\nLe consentement aux imports Polar et au stockage/partage des activités, dont la fréquence cardiaque, est un choix distinct et facultatif à l’inscription ou dans Ma page. Les e-mails publicitaires sont un choix facultatif distinct, désactivé initialement et révocable au même endroit. L’analyse locale ne nécessite aucune case.\n\nAccès, rectification, effacement, limitation ou portabilité : contact@plotting.live. Réponse sous un mois. Vous pouvez saisir l’autorité norvégienne de protection des données.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Hernes Technologies (numéro d’organisation 938426074) est responsable du traitement. Votre e-mail, identifiant et éventuel nom du service de connexion servent à fournir le compte commun demandé. Firebase/Google Cloud assurent la connexion et le stockage. Firebase Authentication traite les données aux États-Unis. Les données sont conservées jusqu’à la suppression du compte.\n\nJe consens explicitement aux imports Polar et au stockage/partage demandé de fichiers d’activité, dont GPS et fréquence cardiaque pouvant être des données de santé. Le stockage en ligne est obligatoire à l’inscription. Vous pouvez ensuite le désactiver ou le réactiver dans les paramètres de confidentialité. Les e-mails publicitaires sont un choix facultatif distinct, désactivé initialement et révocable au même endroit. L’analyse locale ne nécessite aucune case.\n\nAccès, rectification, effacement, limitation ou portabilité : contact@plotting.live. Réponse sous un mois. Vous pouvez saisir l’autorité norvégienne de protection des données.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Fermer';
@@ -799,7 +799,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le compte est créé et un e-mail de vérification envoyé, mais l’enregistrement des choix n’est pas confirmé. Vérifiez l’e-mail et connectez-vous pour terminer l’inscription.';
 
   @override
-  String get signupWithoutCloud => 'Compte sans stockage en ligne';
+  String get registrationCloud =>
+      'Je consens explicitement aux imports Polar et au stockage/partage demandé de fichiers d’activité, dont GPS et fréquence cardiaque pouvant être des données de santé. Le stockage en ligne est obligatoire à l’inscription. Vous pouvez ensuite le désactiver ou le réactiver dans les paramètres de confidentialité.';
 
   @override
   String get signupPrivacy =>

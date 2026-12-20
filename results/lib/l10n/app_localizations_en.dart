@@ -748,7 +748,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Hernes Technologies (organisation number 938426074) is the controller. Your email, account ID and any name from your sign-in provider are used to provide the shared account you request. Firebase/Google Cloud provide authentication and storage. Firebase Authentication processes data in the USA. Account information is retained until account deletion.\n\nConsent for Polar imports and storing/sharing activity data, including any heart rate, is a separate optional choice at registration or in My page. Marketing email is a separate optional choice, initially off and withdrawable in My page. Local analysis requires no checkbox.\n\nRequest access, correction, deletion, restriction or portability at contact@plotting.live. We respond within one month. You may complain to the Norwegian Data Protection Authority.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Hernes Technologies (organisation number 938426074) is the controller. Your email, account ID and any name from your sign-in provider are used to provide the shared account you request. Firebase/Google Cloud provide authentication and storage. Firebase Authentication processes data in the USA. Account information is retained until account deletion.\n\nI explicitly consent to Polar imports and storing/sharing activity files when I request it, including GPS and heart rate that may be health data. Cloud storage is required at registration. You can turn it off or on later in privacy settings. Marketing email is a separate optional choice, initially off and withdrawable in My page. Local analysis requires no checkbox.\n\nRequest access, correction, deletion, restriction or portability at contact@plotting.live. We respond within one month. You may complain to the Norwegian Data Protection Authority.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Close';
@@ -794,7 +794,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account was created and a verification email sent, but choices were not confirmed saved. Verify your email and sign in to finish registration.';
 
   @override
-  String get signupWithoutCloud => 'Account without cloud storage';
+  String get registrationCloud =>
+      'I explicitly consent to Polar imports and storing/sharing activity files when I request it, including GPS and heart rate that may be health data. Cloud storage is required at registration. You can turn it off or on later in privacy settings.';
 
   @override
   String get signupPrivacy =>
