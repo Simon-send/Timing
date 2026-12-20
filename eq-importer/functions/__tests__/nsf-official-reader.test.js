@@ -3,7 +3,7 @@
 /* eslint-disable require-jsdoc */
 
 const {execFileSync} = require("node:child_process");
-const {mkdtemp, rm, writeFile} = require("node:fs/promises");
+const {mkdtemp, rm, truncate, writeFile} = require("node:fs/promises");
 const {tmpdir} = require("node:os");
 const {join} = require("node:path");
 
@@ -90,4 +90,17 @@ test("the document reader rejects contradictory totals printed on different page
   const file = join(directory, "conflicting-counts.pdf");
   await writeFile(file, document(2, 3));
   expect(() => read(file)).toThrow(/conflicting published participant totals/);
+});
+
+test("the reader rejects a file above 16 MiB before parsing its contents", async () => {
+  const file = join(directory, "oversized.pdf");
+  await writeFile(file, "");
+  await truncate(file, 16 * 1024 * 1024 + 1);
+  expect(() => read(file)).toThrow(/official result PDF is too large/);
+});
+
+test("the reader rejects documents with more than 100 pages", async () => {
+  const file = join(directory, "many-pages.pdf");
+  await writeFile(file, pdf(Array.from({length: 101}, () => [])));
+  expect(() => read(file)).toThrow(/official result PDF has too many pages/);
 });

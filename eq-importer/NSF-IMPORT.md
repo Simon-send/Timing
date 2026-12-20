@@ -7,9 +7,12 @@ liveoppdateringer er ikke en del av denne flyten.
 
 ## Forhåndsvis et renn
 
-Kjør med Node 22 fra `eq-importer/functions`. Installer først avhengighetene
-med `npm ci` og nettleseren med `npx playwright install chromium`. På en
-maskin med Google Chrome kan du bruke `--channel chrome`.
+Kjør fra `eq-importer/functions`. PDF-leseren krever minst Node 22.13 i
+22-serien. Vi anbefaler 22.22.2 eller nyere for å få med valgfrie verktøy.
+Installer avhengighetene med `npm ci` og nettleseren med
+`npx playwright install chromium`. På en maskin med Google Chrome kan du
+bruke `--channel chrome`. PDF-leseren er en utviklingsavhengighet. Ta den
+med i sikkerhetskontrollen med `npm audit --include=dev --audit-level=high`.
 
 ```sh
 npm run import:nsf -- --url 'https://live.nsftiming.no/live/2290' \

@@ -1,5 +1,16 @@
 # Sikkerhetsoppsett
 
+## Verktøy for import og testing
+
+Kjør `npm ci` og `npm audit --include=dev --audit-level=high` i både
+`functions` og `rundeanalyse-functions`. NSF-importen bruker PDF.js, og
+regeltestene bruker Firebase CLI. Begge installeres som utviklingsavhengigheter.
+GitHub stopper kontrollen ved høy eller kritisk alvorlighetsgrad.
+
+Firebase CLI 16 krever JDK 25 eller nyere for Firestore-emulatoren. Bruk
+JDK 25 som i GitHub, og kontroller versjonen med `java -version` før du
+kjører regeltestene mot demoprosjektet.
+
 ## Lesing fra Resultater
 
 Utøversøk skal bruke `limit(12)` uten offset. Klienten henter klubber og
