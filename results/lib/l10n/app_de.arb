@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Löschung fortsetzen",
   "consentSaved": "Die Auswahl wurde gespeichert.",
   "consentEmailRegistrationFailed": "Konto erstellt und Bestätigungs-E-Mail gesendet, die Auswahl wurde aber nicht bestätigt gespeichert. E-Mail bestätigen und anmelden, um die Registrierung abzuschließen.",
+  "signupWithoutCloud": "Konto ohne Cloud-Speicherung",
   "signupPrivacy": "Ich habe die Datenschutzhinweise für das gemeinsame Konto gelesen.",
   "signupCloud": "Ich willige ausdrücklich in Polar-Importe und das Speichern/Teilen angeforderter Aktivitätsdateien ein, einschließlich GPS und Puls als mögliche Gesundheitsdaten. Optional; lokale Analyse funktioniert ohne.",
   "signupMarketing": "Ich möchte Neuigkeiten und Angebote von Hernes Technologies zu Rundeanalyse und Results per E-Mail. Freiwillig, unter Meine Seiten widerrufbar."

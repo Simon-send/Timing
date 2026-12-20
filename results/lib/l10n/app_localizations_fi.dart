@@ -801,6 +801,9 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tili luotiin ja vahvistussähköposti lähetettiin, mutta valintojen tallennusta ei vahvistettu. Vahvista sähköposti ja kirjaudu viimeistelemään rekisteröityminen.';
 
   @override
+  String get signupWithoutCloud => 'Tili ilman pilvitallennusta';
+
+  @override
   String get signupPrivacy =>
       'Olen lukenut yhteisen tilin tietosuojailmoituksen.';
 

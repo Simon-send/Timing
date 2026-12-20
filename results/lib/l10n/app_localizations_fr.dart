@@ -799,6 +799,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le compte est créé et un e-mail de vérification envoyé, mais l’enregistrement des choix n’est pas confirmé. Vérifiez l’e-mail et connectez-vous pour terminer l’inscription.';
 
   @override
+  String get signupWithoutCloud => 'Compte sans stockage en ligne';
+
+  @override
   String get signupPrivacy =>
       'J’ai lu la notice de confidentialité du compte commun.';
 

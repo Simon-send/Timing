@@ -796,6 +796,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'Kontoen er opprettet og bekreftelsesmail sendt, men valgene er ikke bekreftet lagret. Bekreft e-post og logg inn for å fullføre registreringen.';
 
   @override
+  String get signupWithoutCloud => 'Konto uten skylagring';
+
+  @override
   String get signupPrivacy =>
       'Jeg har lest personvernerklæringen for den felles kontoen.';
 

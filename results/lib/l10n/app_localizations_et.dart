@@ -796,6 +796,9 @@ class AppLocalizationsEt extends AppLocalizations {
       'Konto loodi ja kinnituskiri saadeti, kuid valikute salvestamine pole kinnitatud. Kinnita e-post ja logi sisse, et registreerimine lõpetada.';
 
   @override
+  String get signupWithoutCloud => 'Konto ilma pilvesalvestuseta';
+
+  @override
   String get signupPrivacy => 'Olen lugenud ühise konto privaatsusteavet.';
 
   @override

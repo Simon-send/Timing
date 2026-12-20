@@ -796,6 +796,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Account creato ed e-mail di verifica inviata, ma il salvataggio delle scelte non è confermato. Verifica l’e-mail e accedi per completare la registrazione.';
 
   @override
+  String get signupWithoutCloud => 'Account senza archiviazione cloud';
+
+  @override
   String get signupPrivacy =>
       'Ho letto l’informativa privacy dell’account condiviso.';
 

@@ -794,6 +794,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Аккаунт создан, письмо подтверждения отправлено, но сохранение выбора не подтверждено. Подтвердите почту и войдите для завершения регистрации.';
 
   @override
+  String get signupWithoutCloud => 'Аккаунт без облачного хранения';
+
+  @override
   String get signupPrivacy =>
       'Я прочитал(а) уведомление о конфиденциальности общей учётной записи.';
 

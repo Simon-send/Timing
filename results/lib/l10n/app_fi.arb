@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Jatka poistoa",
   "consentSaved": "Valinnat tallennettiin.",
   "consentEmailRegistrationFailed": "Tili luotiin ja vahvistussähköposti lähetettiin, mutta valintojen tallennusta ei vahvistettu. Vahvista sähköposti ja kirjaudu viimeistelemään rekisteröityminen.",
+  "signupWithoutCloud": "Tili ilman pilvitallennusta",
   "signupPrivacy": "Olen lukenut yhteisen tilin tietosuojailmoituksen.",
   "signupCloud": "Annan nimenomaisen suostumukseni Polar-tuontiin ja pyytämääni aktiivisuustiedostojen tallentamiseen/jakamiseen, mukaan lukien GPS ja syke mahdollisina terveystietoina. Vapaaehtoinen; paikallinen analyysi toimii ilmankin.",
   "signupMarketing": "Haluan Hernes Technologiesilta uutisia ja tarjouksia Rundeanalysesta ja Resultsista sähköpostitse. Vapaaehtoinen, peruttavissa Omilla sivuilla."

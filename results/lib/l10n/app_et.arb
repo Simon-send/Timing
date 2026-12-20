@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Jätka kustutamist",
   "consentSaved": "Valikud on salvestatud.",
   "consentEmailRegistrationFailed": "Konto loodi ja kinnituskiri saadeti, kuid valikute salvestamine pole kinnitatud. Kinnita e-post ja logi sisse, et registreerimine lõpetada.",
+  "signupWithoutCloud": "Konto ilma pilvesalvestuseta",
   "signupPrivacy": "Olen lugenud ühise konto privaatsusteavet.",
   "signupCloud": "Annan sõnaselge nõusoleku Polari impordiks ja minu soovitud tegevusfailide salvestamiseks/jagamiseks, sh GPS ja pulss võimalike terviseandmetena. Vabatahtlik; kohalik analüüs töötab ka ilma.",
   "signupMarketing": "Soovin Hernes Technologiesilt e-postiga uudiseid ja pakkumisi Rundeanalyse ja Resultsi kohta. Vabatahtlik, tagasi võetav Minu lehtedel."

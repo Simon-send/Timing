@@ -799,6 +799,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Konto erstellt und Bestätigungs-E-Mail gesendet, die Auswahl wurde aber nicht bestätigt gespeichert. E-Mail bestätigen und anmelden, um die Registrierung abzuschließen.';
 
   @override
+  String get signupWithoutCloud => 'Konto ohne Cloud-Speicherung';
+
+  @override
   String get signupPrivacy =>
       'Ich habe die Datenschutzhinweise für das gemeinsame Konto gelesen.';
 

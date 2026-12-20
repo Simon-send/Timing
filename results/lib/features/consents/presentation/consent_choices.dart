@@ -12,41 +12,45 @@ class ConsentChoices extends StatelessWidget {
   final RegistrationChoices value;
   final ValueChanged<RegistrationChoices>? onChanged;
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      _choice(
-        context,
-        value.privacy,
-        AppLocalizations.of(context).signupPrivacy,
-        (v) => RegistrationChoices(
-          privacy: v,
-          cloudActivity: value.cloudActivity,
-          marketingEmail: value.marketingEmail,
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _choice(
+          context,
+          value.privacy && value.cloudActivity,
+          '${strings.signupPrivacy}\n${strings.signupCloud}',
+          (v) => RegistrationChoices(
+            privacy: v,
+            cloudActivity: v,
+            marketingEmail: value.marketingEmail,
+          ),
         ),
-      ),
-      _choice(
-        context,
-        value.cloudActivity,
-        AppLocalizations.of(context).signupCloud,
-        (v) => RegistrationChoices(
-          privacy: value.privacy,
-          cloudActivity: v,
-          marketingEmail: value.marketingEmail,
+        _choice(
+          context,
+          value.privacy && !value.cloudActivity,
+          '${strings.signupWithoutCloud}\n${strings.signupPrivacy}',
+          (v) => RegistrationChoices(
+            privacy: v,
+            marketingEmail: value.marketingEmail,
+          ),
         ),
-      ),
-      _choice(
-        context,
-        value.marketingEmail,
-        AppLocalizations.of(context).signupMarketing,
-        (v) => RegistrationChoices(
-          privacy: value.privacy,
-          cloudActivity: value.cloudActivity,
-          marketingEmail: v,
+
+        _choice(
+          context,
+          value.marketingEmail,
+          strings.signupMarketing,
+          (v) => RegistrationChoices(
+            privacy: value.privacy,
+            cloudActivity: value.cloudActivity,
+            marketingEmail: v,
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
+
   Widget _choice(
     BuildContext context,
     bool selected,

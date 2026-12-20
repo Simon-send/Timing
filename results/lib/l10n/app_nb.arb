@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Fortsett sletting",
   "consentSaved": "Valgene er lagret.",
   "consentEmailRegistrationFailed": "Kontoen er opprettet og bekreftelsesmail sendt, men valgene er ikke bekreftet lagret. Bekreft e-post og logg inn for å fullføre registreringen.",
+  "signupWithoutCloud": "Konto uten skylagring",
   "signupPrivacy": "Jeg har lest personvernerklæringen for den felles kontoen.",
   "signupCloud": "Jeg samtykker uttrykkelig til Polar-import og til lagring/deling av aktivitetsfiler når jeg ber om det, inkludert GPS og puls som kan være helseopplysninger. Valgfritt; lokal analyse virker uten.",
   "signupMarketing": "Jeg ønsker nyheter og tilbud fra Hernes Technologies om Rundeanalyse og Results på e-post. Valgfritt, og kan trekkes tilbake på Mine sider."
