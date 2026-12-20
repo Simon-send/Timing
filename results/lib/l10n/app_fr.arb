@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Continuer la suppression",
   "consentSaved": "Vos choix sont enregistrés.",
   "consentEmailRegistrationFailed": "Le compte est créé et un e-mail de vérification envoyé, mais l’enregistrement des choix n’est pas confirmé. Vérifiez l’e-mail et connectez-vous pour terminer l’inscription.",
+  "signupWithoutCloud": "Compte sans stockage en ligne",
   "signupPrivacy": "J’ai lu la notice de confidentialité du compte commun.",
   "signupCloud": "Je consens explicitement aux imports Polar et au stockage/partage demandé de fichiers d’activité, dont GPS et fréquence cardiaque pouvant être des données de santé. Facultatif ; l’analyse locale reste disponible.",
   "signupMarketing": "Je souhaite recevoir par e-mail les actualités et offres de Hernes Technologies sur Rundeanalyse et Results. Facultatif, révocable dans Mes pages."

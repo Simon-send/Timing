@@ -796,6 +796,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kontot har skapats och bekräftelsemejl skickats, men valen är inte bekräftat sparade. Bekräfta e-post och logga in för att slutföra registreringen.';
 
   @override
+  String get signupWithoutCloud => 'Konto utan molnlagring';
+
+  @override
   String get signupPrivacy =>
       'Jag har läst integritetsinformationen för det gemensamma kontot.';
 

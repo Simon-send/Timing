@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Continua eliminazione",
   "consentSaved": "Scelte salvate.",
   "consentEmailRegistrationFailed": "Account creato ed e-mail di verifica inviata, ma il salvataggio delle scelte non è confermato. Verifica l’e-mail e accedi per completare la registrazione.",
+  "signupWithoutCloud": "Account senza archiviazione cloud",
   "signupPrivacy": "Ho letto l’informativa privacy dell’account condiviso.",
   "signupCloud": "Acconsento espressamente alle importazioni Polar e al salvataggio/condivisione richiesti dei file di attività, inclusi GPS e frequenza cardiaca come possibili dati sanitari. Facoltativo; l’analisi locale resta disponibile.",
   "signupMarketing": "Desidero ricevere via e-mail notizie e offerte di Hernes Technologies su Rundeanalyse e Results. Facoltativo, revocabile in Le mie pagine."

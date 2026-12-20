@@ -106,7 +106,7 @@ void main() {
       expect(auth.creations, 1);
       expect(consents.registers, 1);
       expect(consents.choice!.privacy, isTrue);
-      expect(consents.choice!.cloudActivity, isFalse);
+      expect(consents.choice!.cloudActivity, isTrue);
       expect(consents.choice!.marketingEmail, isFalse);
       expect(consents.lastUid, 'signup-user');
       expect(find.text('Gå til innlogging'), findsOneWidget);
@@ -150,12 +150,13 @@ void main() {
       )) {
         expect(box.value, isFalse);
       }
-      await tester.ensureVisible(find.byType(CheckboxListTile).first);
-      await tester.tap(find.byType(CheckboxListTile).first);
+      await tester.ensureVisible(find.byType(CheckboxListTile).at(1));
+      await tester.tap(find.byType(CheckboxListTile).at(1));
       await tester.pump();
       await tester.tap(find.text('Lagre valg'));
       await tester.pumpAndSettle();
       expect(consents.registers, 1);
+      expect(consents.choice!.cloudActivity, isFalse);
       expect(consents.choice!.marketingEmail, isFalse);
       expect(pendingSignupSource('signup-user'), isNull);
       expect(find.text('Events'), findsOneWidget);

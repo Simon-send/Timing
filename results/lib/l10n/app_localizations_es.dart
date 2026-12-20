@@ -800,6 +800,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'La cuenta se creó y se envió un correo de verificación, pero no se confirmó el guardado de opciones. Verifica el correo e inicia sesión para completar el registro.';
 
   @override
+  String get signupWithoutCloud => 'Cuenta sin almacenamiento en la nube';
+
+  @override
   String get signupPrivacy =>
       'He leído el aviso de privacidad de la cuenta compartida.';
 

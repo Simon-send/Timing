@@ -1469,6 +1469,12 @@ abstract class AppLocalizations {
   /// **'Your account was created and a verification email sent, but choices were not confirmed saved. Verify your email and sign in to finish registration.'**
   String get consentEmailRegistrationFailed;
 
+  /// No description provided for @signupWithoutCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Account without cloud storage'**
+  String get signupWithoutCloud;
+
   /// No description provided for @signupPrivacy.
   ///
   /// In en, this message translates to:

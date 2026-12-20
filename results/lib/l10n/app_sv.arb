@@ -391,6 +391,7 @@
   "consentResumeCleanup": "Fortsätt radering",
   "consentSaved": "Valen har sparats.",
   "consentEmailRegistrationFailed": "Kontot har skapats och bekräftelsemejl skickats, men valen är inte bekräftat sparade. Bekräfta e-post och logga in för att slutföra registreringen.",
+  "signupWithoutCloud": "Konto utan molnlagring",
   "signupPrivacy": "Jag har läst integritetsinformationen för det gemensamma kontot.",
   "signupCloud": "Jag samtycker uttryckligen till Polar-import och att spara/dela aktivitetsfiler när jag ber om det, inklusive GPS och puls som kan vara hälsouppgifter. Valfritt; lokal analys fungerar utan.",
   "signupMarketing": "Jag vill få nyheter och erbjudanden från Hernes Technologies om Rundeanalyse och Results via e-post. Valfritt, kan återkallas på Mina sidor."
