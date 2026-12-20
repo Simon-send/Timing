@@ -44,10 +44,10 @@ class AccountConsentRepository {
   }) async => AccountConsents.fromJson(
     await _call('recordPlottingRegistrationConsents', uid, {
       'expectedRevision': expectedRevision,
-      'privacy': choices.privacy,
-      'cloudActivity': choices.cloudActivity,
+      'privacy': choices.acceptedPrivacyAndCloud,
+      'cloudActivity': choices.acceptedPrivacyAndCloud,
       'marketingEmail': choices.marketingEmail,
-      'version': accountConsentVersion,
+      'version': registrationConsentVersion,
       'locale': locale,
       'source': source,
     }),

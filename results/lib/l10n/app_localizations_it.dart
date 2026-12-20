@@ -750,7 +750,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Hernes Technologies (numero organizzativo 938426074) è il titolare. E-mail, ID ed eventuale nome dal servizio di accesso servono a fornire l’account condiviso richiesto. Firebase/Google Cloud offrono autenticazione e archiviazione. Firebase Authentication tratta i dati negli Stati Uniti. I dati restano fino all’eliminazione dell’account.\n\nIl consenso per importazioni Polar e salvataggio/condivisione delle attività, inclusa la frequenza cardiaca, è separato e facoltativo alla registrazione o in La mia pagina. Le e-mail pubblicitarie sono una scelta distinta facoltativa, inizialmente disattivata e revocabile lì. L’analisi locale non richiede caselle.\n\nAccesso, rettifica, cancellazione, limitazione o portabilità: contact@plotting.live. Risposta entro un mese. Puoi reclamare all’autorità norvegese per la protezione dei dati.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Hernes Technologies (numero organizzativo 938426074) è il titolare. E-mail, ID ed eventuale nome dal servizio di accesso servono a fornire l’account condiviso richiesto. Firebase/Google Cloud offrono autenticazione e archiviazione. Firebase Authentication tratta i dati negli Stati Uniti. I dati restano fino all’eliminazione dell’account.\n\nAcconsento espressamente alle importazioni Polar e al salvataggio/condivisione richiesti dei file di attività, inclusi GPS e frequenza cardiaca come possibili dati sanitari. L’archiviazione cloud è obbligatoria per registrarsi. Puoi disattivarla o riattivarla nelle impostazioni della privacy. Le e-mail pubblicitarie sono una scelta distinta facoltativa, inizialmente disattivata e revocabile lì. L’analisi locale non richiede caselle.\n\nAccesso, rettifica, cancellazione, limitazione o portabilità: contact@plotting.live. Risposta entro un mese. Puoi reclamare all’autorità norvegese per la protezione dei dati.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Chiudi';
@@ -796,7 +796,8 @@ class AppLocalizationsIt extends AppLocalizations {
       'Account creato ed e-mail di verifica inviata, ma il salvataggio delle scelte non è confermato. Verifica l’e-mail e accedi per completare la registrazione.';
 
   @override
-  String get signupWithoutCloud => 'Account senza archiviazione cloud';
+  String get registrationCloud =>
+      'Acconsento espressamente alle importazioni Polar e al salvataggio/condivisione richiesti dei file di attività, inclusi GPS e frequenza cardiaca come possibili dati sanitari. L’archiviazione cloud è obbligatoria per registrarsi. Puoi disattivarla o riattivarla nelle impostazioni della privacy.';
 
   @override
   String get signupPrivacy =>

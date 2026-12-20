@@ -750,7 +750,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Hernes Technologies (org.nr. 938426074) er behandlingsansvarlig. E-post, konto-ID og eventuelt navn fra innloggingsleverandøren brukes for å levere den felles kontoen du ber om. Firebase/Google Cloud leverer innlogging og lagring. Firebase Authentication behandler data i USA. Kontoopplysningene beholdes til kontoen slettes.\n\nValg for Polar-import og lagring/deling av aktivitetsdata, inkludert eventuell puls, gis separat og frivillig ved registrering eller på Min side. Reklamemail er et eget frivillig valg som starter avslått og kan trekkes tilbake på Min side. Lokal analyse krever ingen avkryssing.\n\nBe om innsyn, retting, sletting, begrensning eller dataportabilitet på contact@plotting.live. Vi svarer innen én måned. Du kan klage til Datatilsynet.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Hernes Technologies (org.nr. 938426074) er behandlingsansvarlig. E-post, konto-ID og eventuelt navn fra innloggingsleverandøren brukes for å levere den felles kontoen du ber om. Firebase/Google Cloud leverer innlogging og lagring. Firebase Authentication behandler data i USA. Kontoopplysningene beholdes til kontoen slettes.\n\nJeg samtykker uttrykkelig til Polar-import og til lagring/deling av aktivitetsfiler når jeg ber om det, inkludert GPS og puls som kan være helseopplysninger. Skylagring er obligatorisk ved registrering. Du kan slå den av og på under personverninnstillingene etterpå. Reklamemail er et eget frivillig valg som starter avslått og kan trekkes tilbake på Min side. Lokal analyse krever ingen avkryssing.\n\nBe om innsyn, retting, sletting, begrensning eller dataportabilitet på contact@plotting.live. Vi svarer innen én måned. Du kan klage til Datatilsynet.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Lukk';
@@ -796,7 +796,8 @@ class AppLocalizationsNb extends AppLocalizations {
       'Kontoen er opprettet og bekreftelsesmail sendt, men valgene er ikke bekreftet lagret. Bekreft e-post og logg inn for å fullføre registreringen.';
 
   @override
-  String get signupWithoutCloud => 'Konto uten skylagring';
+  String get registrationCloud =>
+      'Jeg samtykker uttrykkelig til Polar-import og til lagring/deling av aktivitetsfiler når jeg ber om det, inkludert GPS og puls som kan være helseopplysninger. Skylagring er obligatorisk ved registrering. Du kan slå den av og på under personverninnstillingene etterpå.';
 
   @override
   String get signupPrivacy =>

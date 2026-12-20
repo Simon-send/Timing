@@ -377,7 +377,7 @@
   "comparisonRelay": "Viesti",
   "accountPrivacyAcknowledgement": "Olen lukenut Rundeanalysen ja Resultsin yhteisen tilin tietosuojailmoituksen.",
   "accountPrivacyNoticeTitle": "Tilin tietosuoja",
-  "accountPrivacyNoticeBody": "Rekisterinpitäjä on Hernes Technologies (organisaationumero 938426074). Sähköposti, tilitunnus ja kirjautumispalvelun antama nimi käytetään pyydetyn yhteisen tilin tarjoamiseen. Firebase/Google Cloud tarjoavat kirjautumisen ja tallennuksen. Firebase Authentication käsittelee tietoja Yhdysvalloissa. Tilitiedot säilytetään tilin poistamiseen asti.\n\nPolar-tuontiin sekä aktiivisuustietojen, myös sykkeen, tallentamiseen/jakamiseen annetaan erillinen vapaaehtoinen suostumus rekisteröityessä tai Omalla sivulla. Mainossähköposti on erillinen vapaaehtoinen valinta, aluksi pois päältä ja peruttavissa siellä. Paikallinen analyysi ei vaadi valintaruutua.\n\nPyydä pääsyä tietoihin, oikaisua, poistamista, rajoittamista tai siirtoa: contact@plotting.live. Vastaamme kuukaudessa. Voit valittaa Norjan tietosuojaviranomaiselle.\n\nhttps://analyse.plotting.live/privacy.html",
+  "accountPrivacyNoticeBody": "Rekisterinpitäjä on Hernes Technologies (organisaationumero 938426074). Sähköposti, tilitunnus ja kirjautumispalvelun antama nimi käytetään pyydetyn yhteisen tilin tarjoamiseen. Firebase/Google Cloud tarjoavat kirjautumisen ja tallennuksen. Firebase Authentication käsittelee tietoja Yhdysvalloissa. Tilitiedot säilytetään tilin poistamiseen asti.\n\nAnnan nimenomaisen suostumukseni Polar-tuontiin ja pyytämääni aktiivisuustiedostojen tallentamiseen/jakamiseen, mukaan lukien GPS ja syke mahdollisina terveystietoina. Pilvitallennus vaaditaan rekisteröityessä. Voit myöhemmin poistaa sen käytöstä tai ottaa sen käyttöön tietosuoja-asetuksissa. Mainossähköposti on erillinen vapaaehtoinen valinta, aluksi pois päältä ja peruttavissa siellä. Paikallinen analyysi ei vaadi valintaruutua.\n\nPyydä pääsyä tietoihin, oikaisua, poistamista, rajoittamista tai siirtoa: contact@plotting.live. Vastaamme kuukaudessa. Voit valittaa Norjan tietosuojaviranomaiselle.\n\nhttps://analyse.plotting.live/privacy.html",
   "accountPrivacyNoticeClose": "Sulje",
   "finishSignup": "Viimeistele rekisteröityminen",
   "saveConsentChoices": "Tallenna valinnat",
@@ -391,7 +391,7 @@
   "consentResumeCleanup": "Jatka poistoa",
   "consentSaved": "Valinnat tallennettiin.",
   "consentEmailRegistrationFailed": "Tili luotiin ja vahvistussähköposti lähetettiin, mutta valintojen tallennusta ei vahvistettu. Vahvista sähköposti ja kirjaudu viimeistelemään rekisteröityminen.",
-  "signupWithoutCloud": "Tili ilman pilvitallennusta",
+  "registrationCloud": "Annan nimenomaisen suostumukseni Polar-tuontiin ja pyytämääni aktiivisuustiedostojen tallentamiseen/jakamiseen, mukaan lukien GPS ja syke mahdollisina terveystietoina. Pilvitallennus vaaditaan rekisteröityessä. Voit myöhemmin poistaa sen käytöstä tai ottaa sen käyttöön tietosuoja-asetuksissa.",
   "signupPrivacy": "Olen lukenut yhteisen tilin tietosuojailmoituksen.",
   "signupCloud": "Annan nimenomaisen suostumukseni Polar-tuontiin ja pyytämääni aktiivisuustiedostojen tallentamiseen/jakamiseen, mukaan lukien GPS ja syke mahdollisina terveystietoina. Vapaaehtoinen; paikallinen analyysi toimii ilmankin.",
   "signupMarketing": "Haluan Hernes Technologiesilta uutisia ja tarjouksia Rundeanalysesta ja Resultsista sähköpostitse. Vapaaehtoinen, peruttavissa Omilla sivuilla."

@@ -750,7 +750,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get accountPrivacyNoticeBody =>
-      'Hernes Technologies (organisationsnummer 938426074) är personuppgiftsansvarig. E-post, konto-ID och eventuellt namn från inloggningsleverantören används för det gemensamma konto du begär. Firebase/Google Cloud tillhandahåller inloggning och lagring. Firebase Authentication behandlar data i USA. Kontouppgifter behålls tills kontot raderas.\n\nSamtycke till Polar-import och lagring/delning av aktivitetsdata, inklusive eventuell puls, ges separat och frivilligt vid registrering eller på Min sida. Reklammejl är ett eget frivilligt val, avstängt från början och kan återkallas där. Lokal analys kräver ingen avkryssning.\n\nBegär tillgång, rättelse, radering, begränsning eller dataportabilitet på contact@plotting.live. Vi svarar inom en månad. Du kan klaga hos norska Datatilsynet.\n\nhttps://analyse.plotting.live/privacy.html';
+      'Hernes Technologies (organisationsnummer 938426074) är personuppgiftsansvarig. E-post, konto-ID och eventuellt namn från inloggningsleverantören används för det gemensamma konto du begär. Firebase/Google Cloud tillhandahåller inloggning och lagring. Firebase Authentication behandlar data i USA. Kontouppgifter behålls tills kontot raderas.\n\nJag samtycker uttryckligen till Polar-import och att spara/dela aktivitetsfiler när jag ber om det, inklusive GPS och puls som kan vara hälsouppgifter. Molnlagring krävs vid registrering. Du kan senare stänga av och slå på den i integritetsinställningarna. Reklammejl är ett eget frivilligt val, avstängt från början och kan återkallas där. Lokal analys kräver ingen avkryssning.\n\nBegär tillgång, rättelse, radering, begränsning eller dataportabilitet på contact@plotting.live. Vi svarar inom en månad. Du kan klaga hos norska Datatilsynet.\n\nhttps://analyse.plotting.live/privacy.html';
 
   @override
   String get accountPrivacyNoticeClose => 'Stäng';
@@ -796,7 +796,8 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kontot har skapats och bekräftelsemejl skickats, men valen är inte bekräftat sparade. Bekräfta e-post och logga in för att slutföra registreringen.';
 
   @override
-  String get signupWithoutCloud => 'Konto utan molnlagring';
+  String get registrationCloud =>
+      'Jag samtycker uttryckligen till Polar-import och att spara/dela aktivitetsfiler när jag ber om det, inklusive GPS och puls som kan vara hälsouppgifter. Molnlagring krävs vid registrering. Du kan senare stänga av och slå på den i integritetsinställningarna.';
 
   @override
   String get signupPrivacy =>

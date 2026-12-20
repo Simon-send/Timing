@@ -401,7 +401,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           ],
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: _isBusy || !_choices.privacy ? null : _createAccount,
+            onPressed: _isBusy || !_choices.acceptedPrivacyAndCloud
+                ? null
+                : _createAccount,
             icon: _isBusy
                 ? const SizedBox.square(
                     dimension: 18,
@@ -422,7 +424,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   }
 
   Future<void> _createAccount() async {
-    if (_isBusy || !_choices.privacy) return;
+    if (_isBusy || !_choices.acceptedPrivacyAndCloud) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _isBusy = true;

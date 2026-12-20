@@ -76,7 +76,7 @@ void main() {
   });
 
   testWidgets(
-    'registration requires privacy but cloud and advertising remain optional',
+    'registration requires privacy and cloud while marketing stays optional',
     (tester) async {
       final auth = _Auth();
       final consents = _Consent();
@@ -93,7 +93,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(auth.creations, 0);
       final boxes = find.byType(CheckboxListTile);
-      expect(boxes, findsNWidgets(3));
+      expect(boxes, findsNWidgets(2));
       for (final box in tester.widgetList<CheckboxListTile>(boxes)) {
         expect(box.value, isFalse);
       }
@@ -105,8 +105,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(auth.creations, 1);
       expect(consents.registers, 1);
-      expect(consents.choice!.privacy, isTrue);
-      expect(consents.choice!.cloudActivity, isTrue);
+      expect(consents.choice!.acceptedPrivacyAndCloud, isTrue);
       expect(consents.choice!.marketingEmail, isFalse);
       expect(consents.lastUid, 'signup-user');
       expect(find.text('Gå til innlogging'), findsOneWidget);
@@ -138,25 +137,25 @@ void main() {
       await tester.tap(find.text('Fortsett med Google'));
       for (
         var i = 0;
-        i < 20 && find.byType(CheckboxListTile).evaluate().length != 3;
+        i < 20 && find.byType(CheckboxListTile).evaluate().length != 2;
         i++
       ) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.text('Fullfør registrering'), findsOneWidget);
-      expect(find.byType(CheckboxListTile), findsNWidgets(3));
+      expect(find.byType(CheckboxListTile), findsNWidgets(2));
       for (final box in tester.widgetList<CheckboxListTile>(
         find.byType(CheckboxListTile),
       )) {
         expect(box.value, isFalse);
       }
-      await tester.ensureVisible(find.byType(CheckboxListTile).at(1));
-      await tester.tap(find.byType(CheckboxListTile).at(1));
+      await tester.ensureVisible(find.byType(CheckboxListTile).first);
+      await tester.tap(find.byType(CheckboxListTile).first);
       await tester.pump();
       await tester.tap(find.text('Lagre valg'));
       await tester.pumpAndSettle();
       expect(consents.registers, 1);
-      expect(consents.choice!.cloudActivity, isFalse);
+      expect(consents.choice!.acceptedPrivacyAndCloud, isTrue);
       expect(consents.choice!.marketingEmail, isFalse);
       expect(pendingSignupSource('signup-user'), isNull);
       expect(find.text('Events'), findsOneWidget);
@@ -421,8 +420,8 @@ class _Consent extends AccountConsentRepository {
     registers++;
     state = AccountConsents(
       registrationComplete: true,
-      privacyAcknowledged: choices.privacy,
-      cloudActivity: choices.cloudActivity,
+      privacyAcknowledged: choices.acceptedPrivacyAndCloud,
+      cloudActivity: choices.acceptedPrivacyAndCloud,
       marketingEmail: choices.marketingEmail,
     );
     if (loseResponse) throw Exception("Response lost after commit");
